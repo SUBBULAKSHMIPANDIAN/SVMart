@@ -1,8 +1,9 @@
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { API_BASE_URL } from '../services/api';
 
 const AdminContext = createContext(null);
 
-const API = `${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/admin`;
+const API = `${API_BASE_URL}/api/admin`;
 
 export function AdminProvider({ children }) {
     const [admin, setAdmin] = useState(null);

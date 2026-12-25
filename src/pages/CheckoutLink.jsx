@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import axios from 'axios';
+import { API_BASE_URL } from '../services/api';
 import './CheckoutLink.css';
 
 const loadScript = (src) => {
@@ -24,7 +25,7 @@ export default function CheckoutLink() {
   useEffect(() => {
     const fetchOrder = async () => {
       try {
-        const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+        const apiUrl = API_BASE_URL;
         const { data } = await axios.get(`${apiUrl}/api/orders/public/${orderId}`);
         setOrder(data);
       } catch (err) {
@@ -47,7 +48,7 @@ export default function CheckoutLink() {
     }
 
     try {
-      const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+      const apiUrl = API_BASE_URL;
       const { data: payData } = await axios.post(`${apiUrl}/api/orders/initiate-link-payment`, {
         orderId: order.id
       });
@@ -61,7 +62,7 @@ export default function CheckoutLink() {
         order_id: payData.razorpayOrderId,
         handler: async function (response) {
           try {
-            const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+            const apiUrl = API_BASE_URL;
             await axios.post(`${apiUrl}/api/orders/verify-payment`, {
               razorpay_order_id: response.razorpay_order_id,
               razorpay_payment_id: response.razorpay_payment_id,

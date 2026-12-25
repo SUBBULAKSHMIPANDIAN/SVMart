@@ -1,16 +1,32 @@
 @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Manrope:wght@400;600;700&display=swap');
 
 :root {
-  /* Premium Brand Colors */
-  --primary: #1e3c72;         /* Professional Deep Blue */
-  --primary-light: #2a5298;
-  --primary-lighter: #3a60a8;
-  --accent: #ff9a00;           /* Vibrant Amber/Orange */
-  --accent-hover: #ff8800;
-  --text-primary: #ffffff;
-  --text-light: rgba(255, 255, 255, 0.7);
-  --border: rgba(255, 255, 255, 0.1);
-  --font-primary: 'Space Grotesk', sans-serif;
+  /* White & Deep Maroon Luxury Brand Colors */
+  --primary: #126b5b;
+  --primary-dark: #0c5146;
+  --primary-light: #258a76;
+  --primary-gradient: linear-gradient(135deg, #177c69 0%, #0e5b4e 100%);
+  --primary-glow: linear-gradient(135deg, #258a76 0%, #126b5b 100%);
+  
+  --gold: #d9eee7;
+  --gold-light: #e8f5f0;
+  --accent: #c41e3a;             /* Bright Crimson Accent */
+  
+  --bg-main: #fcfbfa;            /* Crisp Warm Off-White */
+  --bg-card: #ffffff;            /* Pure White Card */
+  --bg-secondary: #f6f2ee;       /* Soft Cream Secondary */
+  
+  --text-main: #1f191b;          /* Dark Velvet Charcoal */
+  --text-muted: #6b5e63;         /* Muted Warm Slate */
+  --text-light: #8c7e84;
+  --border-light: #eae3dd;       /* Subtle Warm Border */
+  --border-maroon: rgba(128, 0, 32, 0.15);
+  
+  --shadow-sm: 0 2px 8px rgba(128, 0, 32, 0.04);
+  --shadow-md: 0 8px 24px rgba(128, 0, 32, 0.08);
+  --shadow-lg: 0 16px 40px rgba(128, 0, 32, 0.14);
+
+  --font-primary: 'Space Grotesk', 'Manrope', sans-serif;
 
   font-family: var(--font-primary);
   line-height: 1.6;
@@ -19,8 +35,8 @@
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  background-color: #f4f6fb;
-  color: #0f172a;
+  background-color: var(--bg-main);
+  color: var(--text-main);
 }
 
 * {

@@ -1,12 +1,15 @@
-import { useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useAuth, useUser } from '@clerk/clerk-react';
 import { useCart } from '../context/CartContext';
 import { useWishlist } from '../context/WishlistContext';
 import { products } from '../data/products';
-import { generateWhatsAppUrl, formatProductOrderMessage, formatProductEnquiryMessage } from '../utils/whatsapp';
+import { apiUrl } from '../services/api';
+import { generateWhatsAppUrl, formatProductOrderMessage } from '../utils/whatsapp';
 import { userService } from '../services/userService';
 import PhoneNumberModal from '../components/PhoneNumberModal';
+import SmartReviewSummary from '../components/SmartReviewSummary';
+import ProductReviewsSection from '../components/ProductReviewsSection';
 import axios from 'axios';
 
 import './ProductPage.css';
@@ -18,10 +21,44 @@ export default function ProductPage() {
   const { addToCart } = useCart();
   const { toggleWishlist, isInWishlist } = useWishlist();
   const navigate = useNavigate();
-  const product = products.find(p => p.id === parseInt(id));
+  const [product, setProduct] = useState(null);
+  const [relatedProducts, setRelatedProducts] = useState([]);
+  const [productLoading, setProductLoading] = useState(true);
   const [quantity, setQuantity] = useState(1);
   const [addedToCart, setAddedToCart] = useState(false);
   const [isPhoneModalOpen, setIsPhoneModalOpen] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    async function loadProduct() {
+      setProductLoading(true);
+      try {
+        const response = await fetch(apiUrl(`/api/products/${id}`));
+        if (!response.ok) throw new Error('Product was not found in the catalog.');
+        const data = await response.json();
+        const catalogResponse = await fetch(apiUrl('/api/products'));
+        const catalog = catalogResponse.ok ? await catalogResponse.json() : [];
+        if (active) {
+          setProduct(data);
+          setRelatedProducts((Array.isArray(catalog) ? catalog : []).filter((item) => item.category === data.category && item.id !== data.id).slice(0, 4));
+        }
+      } catch {
+        const localProduct = products.find((item) => Number(item.id) === Number(id));
+        if (active) {
+          setProduct(localProduct || null);
+          setRelatedProducts(localProduct ? products.filter((item) => item.category === localProduct.category && item.id !== localProduct.id).slice(0, 4) : []);
+        }
+      } finally {
+        if (active) setProductLoading(false);
+      }
+    }
+    loadProduct();
+    return () => { active = false; };
+  }, [id]);
+
+  if (productLoading) {
+    return <div className="product-page"><div className="product-loading">Loading product details…</div></div>;
+  }
 
   if (!product) {
     return (
@@ -82,9 +119,8 @@ export default function ProductPage() {
 
   const completeWhatsAppOrder = async (phone) => {
     try {
-      const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000';
       // 1. Create order record
-      const { data } = await axios.post(`${apiUrl}/api/orders`, {
+      const { data } = await axios.post(apiUrl('/api/orders'), {
         userId: user.id,
         userEmail: user.primaryEmailAddress?.emailAddress,
         userName: user.fullName || user.username || 'Customer',
@@ -121,7 +157,6 @@ export default function ProductPage() {
 
 
   const discount = Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100);
-  const relatedProducts = products.filter(p => p.category === product.category && p.id !== product.id).slice(0, 4);
 
   return (
     <div className="product-page">
@@ -236,6 +271,18 @@ export default function ProductPage() {
         </div>
       </div>
 
+      {/* SmartReview AI Summary Section */}
+      <SmartReviewSummary 
+        productId={product.id} 
+        onScrollToReviews={() => {
+          const el = document.getElementById('verified-customer-reviews');
+          if (el) el.scrollIntoView({ behavior: 'smooth' });
+        }}
+      />
+
+      {/* Verified Customer Reviews Section */}
+      <ProductReviewsSection productId={product.id} />
+
       {relatedProducts.length > 0 && (
         <section className="related-products">
           <h2>Related Products</h2>
@@ -244,8 +291,8 @@ export default function ProductPage() {
               <div key={related.id} className="related-card">
                 <img src={encodeURI(related.image)} alt={related.name} />
                 <h4>{related.name}</h4>
-                <p className="price">${related.price.toFixed(2)}</p>
-                <a href={`/product/${related.id}`} className="view-link">View Details →</a>
+                <p className="price">₹{Number(related.price).toLocaleString('en-IN')}</p>
+                <Link to={`/product/${related.id}`} className="view-link">View Details →</Link>
               </div>
             ))}
           </div>

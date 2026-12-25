@@ -1,5 +1,5 @@
 const express = require('express');
-const db = require('../db');
+const User = require('../models/User');
 const router = express.Router();
 
 // Sync user data after login/signup
@@ -11,27 +11,26 @@ router.post('/sync', async (req, res) => {
             return res.status(400).json({ message: 'clerkId is required' });
         }
 
-        const result = await db.query('SELECT * FROM "Users" WHERE "clerkId" = $1', [clerkId]);
+        let user = await User.findOne({ clerkId });
 
-        if (result.rows.length > 0) {
+        if (user) {
             // Update existing user
-            const updateResult = await db.query(
-                `UPDATE "Users" 
-                 SET email = $1, name = $2, "profileImageUrl" = $3, "lastLogin" = NOW(), "updatedAt" = NOW()
-                 WHERE "clerkId" = $4
-                 RETURNING *`,
-                [email, name, profileImageUrl, clerkId]
-            );
-            return res.status(200).json({ message: 'User updated', user: updateResult.rows[0] });
+            user.email = email;
+            user.name = name;
+            user.profileImageUrl = profileImageUrl;
+            user.lastLogin = new Date();
+            await user.save();
+            return res.status(200).json({ message: 'User updated', user });
         } else {
             // Create new user
-            const insertResult = await db.query(
-                `INSERT INTO "Users" ("clerkId", email, name, "profileImageUrl", "createdAt", "updatedAt", "lastLogin") 
-                 VALUES ($1, $2, $3, $4, NOW(), NOW(), NOW())
-                 RETURNING *`,
-                [clerkId, email, name, profileImageUrl]
-            );
-            return res.status(201).json({ message: 'User created', user: insertResult.rows[0] });
+            user = new User({
+                clerkId,
+                email,
+                name,
+                profileImageUrl
+            });
+            await user.save();
+            return res.status(201).json({ message: 'User created', user });
         }
     } catch (error) {
         console.error('Error syncing user:', error);
@@ -42,11 +41,11 @@ router.post('/sync', async (req, res) => {
 // Get user profile
 router.get('/profile/:clerkId', async (req, res) => {
     try {
-        const result = await db.query('SELECT * FROM "Users" WHERE "clerkId" = $1', [req.params.clerkId]);
-        if (result.rows.length === 0) {
+        const user = await User.findOne({ clerkId: req.params.clerkId });
+        if (!user) {
             return res.status(404).json({ message: 'User not found' });
         }
-        res.json(result.rows[0]);
+        res.json(user);
     } catch (error) {
         res.status(500).json({ message: 'Internal server error', error: error.message });
     }
@@ -56,19 +55,17 @@ router.get('/profile/:clerkId', async (req, res) => {
 router.put('/profile/:clerkId', async (req, res) => {
     try {
         const { phoneNumber, address, name } = req.body;
-        const result = await db.query(
-            `UPDATE "Users" 
-             SET "phoneNumber" = $1, address = $2, name = $3, "updatedAt" = NOW()
-             WHERE "clerkId" = $4
-             RETURNING *`,
-            [phoneNumber, address, name, req.params.clerkId]
+        const user = await User.findOneAndUpdate(
+            { clerkId: req.params.clerkId },
+            { phoneNumber, address, name },
+            { new: true }
         );
 
-        if (result.rows.length === 0) {
+        if (!user) {
             return res.status(404).json({ message: 'User not found' });
         }
 
-        res.json({ message: 'Profile updated', user: result.rows[0] });
+        res.json({ message: 'Profile updated', user });
     } catch (error) {
         res.status(500).json({ message: 'Internal server error', error: error.message });
     }

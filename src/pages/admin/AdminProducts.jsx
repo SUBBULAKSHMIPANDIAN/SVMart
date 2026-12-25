@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import AdminLayout from '../../components/admin/AdminLayout';
 import { useAdmin } from '../../context/AdminContext';
+import { API_BASE_URL } from '../../services/api';
 import './AdminProducts.css';
 
 const EMPTY_FORM = {
@@ -28,7 +29,7 @@ export default function AdminProducts() {
 
     const loadProducts = useCallback(() => {
         setLoading(true);
-        authFetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/admin-products`)
+        authFetch(`${API_BASE_URL}/api/admin-products`)
             .then(r => r.ok ? r.json() : Promise.reject('Failed'))
             .then(setProducts)
             .catch(() => setError('Failed to load products.'))
@@ -73,8 +74,8 @@ export default function AdminProducts() {
             };
 
             const url = editingProduct
-                ? `${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/admin-products/${editingProduct.id}`
-                : `${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/admin-products`;
+                ? `${API_BASE_URL}/api/admin-products/${editingProduct.id}`
+                : `${API_BASE_URL}/api/admin-products`;
             const method = editingProduct ? 'PUT' : 'POST';
 
             const res = await authFetch(url, { method, body: JSON.stringify(payload) });
@@ -92,7 +93,7 @@ export default function AdminProducts() {
 
     const handleDelete = async (id) => {
         try {
-            const res = await authFetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/admin-products/${id}`, { method: 'DELETE' });
+            const res = await authFetch(`${API_BASE_URL}/api/admin-products/${id}`, { method: 'DELETE' });
             if (!res.ok) throw new Error('Delete failed');
             setDeleteConfirm(null);
             loadProducts();

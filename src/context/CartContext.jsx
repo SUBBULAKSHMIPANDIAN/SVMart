@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect, useRef } from 'react';
 import { useAuth, useUser } from '@clerk/clerk-react';
+import { API_BASE_URL } from '../services/api';
 
 const CartContext = createContext(null);
 
@@ -9,7 +10,7 @@ async function fetchCartFromDB(userId) {
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), 2000); // 2 second timeout
         
-        const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+        const apiUrl = API_BASE_URL;
         const res = await fetch(`${apiUrl}/api/cart/${userId}`, { signal: controller.signal });
         clearTimeout(timeoutId);
         if (!res.ok) throw new Error('fetch failed');
@@ -26,7 +27,7 @@ async function saveCartToDB(userId, items, userEmail, userName) {
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), 2000);
         
-        const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+        const apiUrl = API_BASE_URL;
         await fetch(`${apiUrl}/api/cart/${userId}`, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
@@ -44,7 +45,7 @@ async function clearCartInDB(userId) {
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), 2000);
         
-        const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+        const apiUrl = API_BASE_URL;
         await fetch(`${apiUrl}/api/cart/${userId}`, { 
             method: 'DELETE',
             signal: controller.signal 

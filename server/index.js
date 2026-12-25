@@ -31,6 +31,7 @@ app.use(cors({
     },
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization'],
+    exposedHeaders: ['X-Catalog-Source', 'X-Catalog-Count'],
     credentials: true,
 }));
 
@@ -39,7 +40,7 @@ app.use(express.json());
 // ── Root Route (Only GET) ──────────────────────────────────────────
 app.get('/', (req, res) => {
     res.json({ 
-        message: 'Sri Vinayaga Hardwares API is running',
+        message: 'Verity Review Integrity API is running',
         status: 'healthy',
         timestamp: new Date().toISOString()
     });
@@ -54,21 +55,18 @@ app.use('/api/products', require('./routes/products'));
 app.use('/api/admin', require('./routes/admin'));
 app.use('/api/admin-products', require('./routes/adminProducts'));
 app.use('/api/orders', require('./routes/orders'));
+app.use('/api/categories', require('./routes/categories'));
+app.use('/api', require('./routes/reviews'));
+app.use('/api', require('./routes/aiReviews'));
+app.use('/api/detector', require('./routes/detector'));
 
 // ── Start Server ──────────────────────────────────────────────────
 async function startServer() {
-    try {
-        // Test database connection
-        await db.query('SELECT NOW()');
-        console.log('✅ Connected to PostgreSQL');
+    await db.connectDB();
 
-        app.listen(PORT, () => {
-            console.log(`🚀 Server running on port ${PORT}`);
-        });
-    } catch (err) {
-        console.error('❌ Database connection failed:', err.message);
-        process.exit(1);
-    }
+    app.listen(PORT, () => {
+        console.log(`🚀 Server running on port ${PORT}`);
+    });
 }
 
 startServer();

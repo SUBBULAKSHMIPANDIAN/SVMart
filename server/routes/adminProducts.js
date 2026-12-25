@@ -1,24 +1,31 @@
 const express = require('express');
-const db = require('../db');
+const Product = require('../models/Product');
 const { adminAuth } = require('../middleware/adminAuth');
 const router = express.Router();
 
 function toNum(p) {
+    if (!p) return null;
+    let jsonObj = p;
+    if (typeof p.toObject === 'function') {
+        jsonObj = p.toObject();
+    }
     return {
-        ...p,
-        price: parseFloat(p.price),
-        originalPrice: p.originalPrice != null ? parseFloat(p.originalPrice) : null,
-        rating: p.rating != null ? parseFloat(p.rating) : null,
-        reviews: p.reviews != null ? parseInt(p.reviews) : 0,
-        stock: p.stock != null ? parseInt(p.stock) : 0,
+        ...jsonObj,
+        _id: jsonObj._id,
+        id: jsonObj.id,
+        price: parseFloat(jsonObj.price),
+        originalPrice: jsonObj.originalPrice != null ? parseFloat(jsonObj.originalPrice) : null,
+        rating: jsonObj.rating != null ? parseFloat(jsonObj.rating) : null,
+        reviews: jsonObj.reviews != null ? parseInt(jsonObj.reviews) : 0,
+        stock: jsonObj.stock != null ? parseInt(jsonObj.stock) : 0,
     };
 }
 
 // Get all products (full data for admin)
 router.get('/', adminAuth, async (req, res) => {
     try {
-        const result = await db.query('SELECT * FROM "Products" ORDER BY id ASC');
-        res.json(result.rows.map(toNum));
+        const products = await Product.find().sort({ id: 1 }).lean();
+        res.json(products.map(toNum));
     } catch (err) {
         res.status(500).json({ error: 'Failed to fetch products' });
     }
@@ -32,14 +39,16 @@ router.post('/', adminAuth, async (req, res) => {
             return res.status(400).json({ error: 'name and price are required' });
         }
 
-        const result = await db.query(
-            `INSERT INTO "Products" (name, price, "originalPrice", description, image, category, rating, reviews, stock, "createdAt", "updatedAt") 
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW(), NOW())
-             RETURNING *`,
-            [name, price, originalPrice, description, image, category, rating, reviews, stock]
-        );
+        const maxProduct = await Product.findOne().sort({ id: -1 });
+        const newId = (maxProduct && maxProduct.id) ? maxProduct.id + 1 : 1;
 
-        res.status(201).json(toNum(result.rows[0]));
+        const product = new Product({
+            id: newId,
+            name, price, originalPrice, description, image, category, rating, reviews, stock
+        });
+        await product.save();
+
+        res.status(201).json(toNum(product));
     } catch (err) {
         console.error('Create product error:', err);
         res.status(500).json({ error: 'Failed to create product' });
@@ -50,19 +59,18 @@ router.post('/', adminAuth, async (req, res) => {
 router.put('/:id', adminAuth, async (req, res) => {
     try {
         const { name, price, originalPrice, description, image, category, rating, reviews, stock } = req.body;
-        const result = await db.query(
-            `UPDATE "Products" 
-             SET name = $1, price = $2, "originalPrice" = $3, description = $4, image = $5, category = $6, rating = $7, reviews = $8, stock = $9, "updatedAt" = NOW()
-             WHERE id = $10
-             RETURNING *`,
-            [name, price, originalPrice, description, image, category, rating, reviews, stock, req.params.id]
+        
+        const product = await Product.findOneAndUpdate(
+            { id: parseInt(req.params.id) },
+            { name, price, originalPrice, description, image, category, rating, reviews, stock },
+            { new: true }
         );
 
-        if (result.rows.length === 0) {
+        if (!product) {
             return res.status(404).json({ error: 'Product not found' });
         }
 
-        res.json(toNum(result.rows[0]));
+        res.json(toNum(product));
     } catch (err) {
         res.status(500).json({ error: 'Failed to update product' });
     }
@@ -71,8 +79,8 @@ router.put('/:id', adminAuth, async (req, res) => {
 // Delete product
 router.delete('/:id', adminAuth, async (req, res) => {
     try {
-        const result = await db.query('DELETE FROM "Products" WHERE id = $1 RETURNING id', [req.params.id]);
-        if (result.rows.length === 0) {
+        const product = await Product.findOneAndDelete({ id: parseInt(req.params.id) });
+        if (!product) {
             return res.status(404).json({ error: 'Product not found' });
         }
         res.json({ message: 'Product deleted successfully' });

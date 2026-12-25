@@ -5,75 +5,75 @@ import './HeroCarousel.css';
 const slides = [
     {
         id: 1,
-        tag: 'LIMITED TIME DEAL',
-        title: 'Smart LED Lighting',
-        subtitle: 'Up to 40% OFF on all LED panels, bulbs & tube lights',
-        cta: 'Shop Lighting',
-        link: '/products?category=lighting',
-        accent: '#ff5722',
-        bg: 'linear-gradient(135deg, #0f172a 0%, #1e293b 60%, #ff5722 100%)',
-        icon: '💡',
-        badge: '40% OFF',
+        tag: 'NEW FLAGSHIP RELEASE',
+        title: 'Apple iPhone 15 Pro & Premium Tech',
+        subtitle: 'Grade 5 Titanium design, A17 Pro chip & SmartReview AI Analysis',
+        cta: 'Shop Electronics',
+        link: '/products?category=electronics',
+        accent: '#3b82f6',
+        bg: 'linear-gradient(135deg, #0f172a 0%, #1e293b 60%, #3b82f6 100%)',
+        icon: '📱',
+        badge: 'Top Rated Tech',
     },
     {
         id: 2,
-        tag: 'BESTSELLER',
-        title: 'BLDC Energy Saver Fans',
-        subtitle: 'Save up to 65% electricity — remote controlled, whisper quiet',
-        cta: 'Shop Fans',
-        link: '/products?category=fans',
-        accent: '#06b6d4',
-        bg: 'linear-gradient(135deg, #0c1a3a 0%, #0e3a5a 60%, #06b6d4 100%)',
-        icon: '🌀',
-        badge: '65% Energy Savings',
+        tag: 'TRENDING FASHION',
+        title: 'Styles for Every Season',
+        subtitle: 'Explore premium denim, Nike performance footwear & designer wear',
+        cta: 'Shop Fashion',
+        link: '/products?category=fashion',
+        accent: '#ec4899',
+        bg: 'linear-gradient(135deg, #1f002b 0%, #3b004f 60%, #ec4899 100%)',
+        icon: '👕',
+        badge: 'Up to 50% OFF',
     },
     {
         id: 3,
-        tag: 'HOME SAFETY',
-        title: 'MCBs, RCCBs & Distribution Boards',
-        subtitle: 'Protect your home wiring with certified safety equipment',
-        cta: 'Shop Safety',
-        link: '/products?category=safety',
-        accent: '#f59e0b',
-        bg: 'linear-gradient(135deg, #1a1000 0%, #2d1f00 60%, #f59e0b 100%)',
-        icon: '⚡',
-        badge: 'IS/IEC Certified',
+        tag: 'SMART KITCHEN',
+        title: 'Ninja Air Fryers & Espresso Makers',
+        subtitle: 'Transform your cooking with digital Touchscreen air fryers & barista espresso machines',
+        cta: 'Shop Home & Kitchen',
+        link: '/products?category=home-kitchen',
+        accent: '#10b981',
+        bg: 'linear-gradient(135deg, #001a0f 0%, #003320 60%, #10b981 100%)',
+        icon: '🏠',
+        badge: 'Bestselling Home',
     },
     {
         id: 4,
-        tag: 'FREE DELIVERY',
-        title: 'Wiring & Cable Solutions',
-        subtitle: 'FR-PVC copper wire, junction boxes, cable ties — all in one place',
-        cta: 'Shop Wiring',
-        link: '/products?category=wiring',
-        accent: '#10b981',
-        bg: 'linear-gradient(135deg, #001a0f 0%, #003320 60%, #10b981 100%)',
-        icon: '🔌',
-        badge: 'Free on ₹999+',
+        tag: 'GLOW & GROOM',
+        title: 'Skincare & Grooming Essentials',
+        subtitle: 'The Ordinary Serums, Philips All-In-One Trimmers & organic cleansers',
+        cta: 'Shop Beauty',
+        link: '/products?category=beauty',
+        accent: '#f43f5e',
+        bg: 'linear-gradient(135deg, #2b0010 0%, #4a001b 60%, #f43f5e 100%)',
+        icon: '💄',
+        badge: '100% Genuine',
     },
     {
         id: 5,
-        tag: 'NEW ARRIVALS',
-        title: 'Power Backup Solutions',
-        subtitle: 'Pure sine wave inverters & voltage stabilizers for uninterrupted power',
-        cta: 'Shop Power Backup',
-        link: '/products?category=power',
-        accent: '#8b5cf6',
-        bg: 'linear-gradient(135deg, #0d001a 0%, #1e0035 60%, #8b5cf6 100%)',
-        icon: '🔋',
-        badge: 'Up to 5 hrs Backup',
+        tag: 'FITNESS GOALS',
+        title: 'Gym Gear, Dumbbells & Bicycles',
+        subtitle: 'Decathlon anti-slip TPE yoga mats, Flexbell quick-adjust dumbbells & mountain bikes',
+        cta: 'Shop Sports',
+        link: '/products?category=sports',
+        accent: '#f59e0b',
+        bg: 'linear-gradient(135deg, #1a1000 0%, #2d1f00 60%, #f59e0b 100%)',
+        icon: '🏋️',
+        badge: 'Free Shipping',
     },
     {
         id: 6,
-        tag: 'PLUMBING SOLUTIONS',
-        title: 'Pipes, Tanks & Pumps',
-        subtitle: 'CPVC pipes, triple-layer tanks, borewell pumps & bathroom fittings — all brands',
-        cta: 'Shop Plumbing',
-        link: '/products?category=pipes',
-        accent: '#0891b2',
-        bg: 'linear-gradient(135deg, #001820 0%, #003040 60%, #0891b2 100%)',
-        icon: '🔩',
-        badge: '10-Year Warranty',
+        tag: 'HARDWARE & ELECTRICAL',
+        title: 'LED Lighting & Modular Switches',
+        subtitle: 'Energy saver BLDC fans, modular switches, water pumps & home safety gear',
+        cta: 'Shop Hardware',
+        link: '/products?category=switches',
+        accent: '#06b6d4',
+        bg: 'linear-gradient(135deg, #0c1a3a 0%, #0e3a5a 60%, #06b6d4 100%)',
+        icon: '⚡',
+        badge: 'ISI Certified',
     },
 ];
 
@@ -157,6 +157,29 @@ export default function HeroCarousel() {
                     className="progress-bar"
                     style={{ '--accent': slide.accent }}
                 />
+            </div>
+
+            {/* Bottom Hero Trust Stats Strip */}
+            <div className="hero-stats-strip">
+                <div className="hero-stat-item">
+                    <span className="stat-number">220+</span>
+                    <span className="stat-label">Verified Products</span>
+                </div>
+                <div className="hero-stat-divider">|</div>
+                <div className="hero-stat-item">
+                    <span className="stat-number">100%</span>
+                    <span className="stat-label">Genuine Buyer Reviews</span>
+                </div>
+                <div className="hero-stat-divider">|</div>
+                <div className="hero-stat-item">
+                    <span className="stat-number">4.9 ★</span>
+                    <span className="stat-label">SmartReview AI Score</span>
+                </div>
+                <div className="hero-stat-divider">|</div>
+                <div className="hero-stat-item">
+                    <span className="stat-number">24h</span>
+                    <span className="stat-label">Express Delivery</span>
+                </div>
             </div>
         </div>
     );

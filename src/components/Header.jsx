@@ -3,25 +3,10 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { SignedIn, SignedOut, UserButton, useUser, useClerk } from '@clerk/clerk-react';
 import { useCart } from '../context/CartContext';
 import { categories } from '../data/products';
+import { apiUrl } from '../services/api';
 import './Header.css';
 
-const categoryLinks = [
-  // Electrical
-  { label: 'All Products', category: 'all' },
-  { label: 'Lighting', category: 'lighting' },
-  { label: 'Fans & Ventilation', category: 'fans' },
-  { label: 'Switches & Controls', category: 'switches' },
-  { label: 'Power Backup', category: 'power' },
-  { label: 'Safety & Protection', category: 'safety' },
-  { label: 'Outdoor Lighting', category: 'outdoor' },
-  { label: 'Wiring & Cables', category: 'wiring' },
-  // Plumbing
-  { label: '|', category: null },
-  { label: 'Pipes & Fittings', category: 'pipes' },
-  { label: 'Water Tanks', category: 'tanks' },
-  { label: 'Pumps & Motors', category: 'pumps' },
-  { label: 'Bathroom Fittings', category: 'bathroom' },
-];
+const fallbackDepartments = categories.filter((item) => item.id !== 'all');
 
 function UserMenu() {
   const { user } = useUser();
@@ -37,7 +22,6 @@ function UserMenu() {
 
   return (
     <div className="user-menu">
-      {/* Clerk's UserButton — opens Manage Account modal on click */}
       <UserButton
         afterSignOutUrl="/auth"
         appearance={{
@@ -47,9 +31,9 @@ function UserMenu() {
         }}
       />
       <div className="user-dropdown">
-        <span className="user-name">{firstName}</span>
+        <span className="user-name">Hello, {firstName}</span>
         <div className="user-dropdown-links">
-          <Link to="/profile" className="profile-link">My Profile</Link>
+          <Link to="/profile" className="profile-link">My Account</Link>
           <button className="signout-btn" onClick={handleSignOut}>Sign out</button>
         </div>
       </div>
@@ -63,8 +47,18 @@ export default function Header() {
   const [searchParams] = useSearchParams();
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCat, setSelectedCat] = useState('all');
+  const [departments, setDepartments] = useState(fallbackDepartments);
+  const productCount = departments.reduce((total, item) => total + (Number(item.itemCount) || 0), 0);
 
-  // Sync searchTerm and selectedCat with URL search params
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch(apiUrl('/api/categories'), { signal: controller.signal })
+      .then((response) => response.ok ? response.json() : [])
+      .then((data) => { if (Array.isArray(data) && data.length) setDepartments(data); })
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
+
   useEffect(() => {
     const cat = searchParams.get('category') || 'all';
     const search = searchParams.get('search') || '';
@@ -89,48 +83,60 @@ export default function Header() {
 
   return (
     <header className="header">
-      <div className="top-strip">✨ Now enjoy free delivery on prepaid orders on the 1st of every month.</div>
+      {/* Sleek Announcement Strip */}
+      <div className="top-strip">
+        <div className="top-strip-inner">
+          <span className="top-badge">WELCOME</span>
+          <span className="top-text">Electrical and home essentials, delivered with care</span>
+          <div className="ai-agent-pill">
+            <span className="pulse-dot"></span>
+            <span>Secure shopping</span>
+          </div>
+        </div>
+      </div>
 
       <div className="header-main">
         <Link to="/" className="logo">
           <div className="logo-icon">SV</div>
           <div className="logo-content">
-            <span className="logo-main">Sri Vinayaga</span>
-            <span className="logo-sub">Electricals & Hardwares</span>
+            <span className="logo-main">SV Mart</span>
+            <span className="logo-sub">Electrical &amp; Home</span>
           </div>
         </Link>
 
+        {/* Pill Search Stack */}
         <div className="search-stack">
-          <input
-            className="search-input"
-            type="text"
-            placeholder="Search products..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            onKeyDown={handleKeyDown}
-          />
           <select
             className="category-select"
             aria-label="Choose category"
             value={selectedCat}
             onChange={(e) => setSelectedCat(e.target.value)}
           >
-            <option value="all">All categories</option>
-            {categories.map((item) => (
+            <option value="all">All Departments</option>
+            {departments.map((item) => (
               <option key={item.id} value={item.id}>{item.name}</option>
             ))}
           </select>
+          <input
+            className="search-input"
+            type="text"
+            placeholder={`Search ${productCount.toLocaleString('en-IN')} products, brands & categories...`}
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            onKeyDown={handleKeyDown}
+          />
           <button className="search-btn" aria-label="Search products" onClick={handleSearch}>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+            <span className="search-btn-label">Search</span>
           </button>
         </div>
 
         <div className="actions">
           <SignedOut>
-            <div className="user-actions">
-              <Link to="/auth" className="login-link">Login / Signup</Link>
-              <span className="account-link">My account</span>
-            </div>
+            <Link to="/auth" className="login-btn-pill">
+              <span className="login-icon">👤</span>
+              <span>Sign In / Register</span>
+            </Link>
           </SignedOut>
           <SignedIn>
             <UserMenu />
@@ -139,53 +145,50 @@ export default function Header() {
           {/* Wishlist */}
           <Link to="/wishlist" className="action-icon-link" title="Wishlist">
             <div className="action-icon-wrapper">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
             </div>
             <span className="action-text">Wishlist</span>
           </Link>
 
-          {/* Orders & Tracking */}
-          <Link to="/orders" className="action-icon-link" title="Orders & Tracking">
+          {/* Orders */}
+          <Link to="/orders" className="action-icon-link" title="Orders">
             <div className="action-icon-wrapper">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><polyline points="5 12 12 19 19 12"></polyline></svg>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg>
             </div>
             <span className="action-text">Orders</span>
           </Link>
 
-          {/* Cart */}
-          <Link to="/cart" className="cart-link">
+          {/* Cart Pill */}
+          <Link to="/cart" className="cart-pill-btn">
             <div className="cart-icon-wrapper">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg>
-              <span className="cart-pill">{cartCount}</span>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg>
+              <span className="cart-count-badge">{cartCount}</span>
             </div>
-            <span className="cart-text">Cart</span>
+            <span className="cart-label">Cart</span>
           </Link>
         </div>
-      </div >
+      </div>
 
-    {/* Simple welcome text under search bar — only when signed in */ }
-    < SignedIn >
-    <WelcomeBar />
-      </SignedIn >
+      <SignedIn>
+        <WelcomeBar />
+      </SignedIn>
 
-    <div className="nav-rail">
-      <nav className="nav">
-        {categoryLinks.map(({ label, category }) =>
-          category === null ? (
-            <span key="divider" className="nav-divider">|</span>
-          ) : (
-            <Link
-              key={label}
-              to={`/products?category=${category}`}
-              className={`nav-item ${selectedCat === category ? 'active' : ''}`}
-            >
-              {label}
-            </Link>
-          )
-        )}
-      </nav>
-    </div>
-    </header >
+      {/* Sleek Icon Category Navigation Ribbon */}
+      <div className="nav-rail">
+        <nav className="nav">
+          {[{ id: 'all', name: 'All Items', icon: '⚡' }, ...departments].slice(0, 10).map(({ id: category, name: label, icon }) => (
+              <Link
+                key={category}
+                to={`/products?category=${category}`}
+                className={`nav-item ${selectedCat === category ? 'active' : ''}`}
+              >
+                <span className="nav-icon">{icon}</span>
+                <span>{label}</span>
+              </Link>
+          ))}
+        </nav>
+      </div>
+    </header>
   );
 }
 

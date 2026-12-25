@@ -1,55 +1,128 @@
 const express = require('express');
-const db = require('../db');
+const Product = require('../models/Product');
+const fs = require('fs');
+const path = require('path');
 const router = express.Router();
 
-// PostgreSQL returns DECIMAL as strings — convert to numbers
+// Load fallback products from JSON
+let fallbackProducts = [];
+try {
+    const productsPath = path.join(__dirname, '../products.json');
+    if (fs.existsSync(productsPath)) {
+        fallbackProducts = JSON.parse(fs.readFileSync(productsPath, 'utf8'));
+    }
+} catch (err) {
+    console.warn('Could not load fallback products.json:', err.message);
+}
+
+// Convert product data to proper format
 function toNum(p) {
     return {
         ...p,
-        price: parseFloat(p.price),
-        originalPrice: p.originalPrice != null ? parseFloat(p.originalPrice) : null,
-        rating: p.rating != null ? parseFloat(p.rating) : null,
-        reviews: p.reviews != null ? parseInt(p.reviews) : 0,
-        stock: p.stock != null ? parseInt(p.stock) : 0,
+        id: typeof p.id === 'string' ? parseInt(p.id) : p.id,
+        price: typeof p.price === 'string' ? parseFloat(p.price) : p.price,
+        originalPrice: p.originalPrice != null ? (typeof p.originalPrice === 'string' ? parseFloat(p.originalPrice) : p.originalPrice) : null,
+        rating: p.rating != null ? (typeof p.rating === 'string' ? parseFloat(p.rating) : p.rating) : 0,
+        reviews: p.reviews != null ? (typeof p.reviews === 'string' ? parseInt(p.reviews) : p.reviews) : 0,
+        stock: p.stock != null ? (typeof p.stock === 'string' ? parseInt(p.stock) : p.stock) : 50,
     };
+}
+
+// Filter and search logic
+function filterProducts(products, category, search) {
+    let filtered = products;
+
+    if (category && category !== 'all') {
+        filtered = filtered.filter(p => p.category === category);
+    }
+
+    if (search) {
+        const term = search.toLowerCase();
+        filtered = filtered.filter(p =>
+            (p.name && p.name.toLowerCase().includes(term)) ||
+            (p.description && p.description.toLowerCase().includes(term)) ||
+            (p.category && p.category.toLowerCase().includes(term))
+        );
+    }
+
+    return filtered;
 }
 
 // Get all products
 router.get('/', async (req, res) => {
     try {
         const { category, search } = req.query;
-        let query = 'SELECT * FROM "Products" WHERE 1=1';
-        const params = [];
 
-        if (category && category !== 'all') {
-            params.push(category);
-            query += ` AND category = $${params.length}`;
+        // Try database first
+        let products = [];
+        let useDatabase = false;
+
+        try {
+            const query = {};
+            if (category && category !== 'all') {
+                query.category = category;
+            }
+
+            if (search) {
+                const searchRegex = new RegExp(search, 'i');
+                query.$or = [
+                    { name: searchRegex },
+                    { description: searchRegex },
+                    { category: searchRegex }
+                ];
+            }
+
+            const result = await Product.find(query).sort({ id: 1 }).lean();
+            if (result && result.length > 0) {
+                products = result.map(toNum);
+                useDatabase = true;
+            }
+        } catch (dbErr) {
+            console.warn('Database query failed, falling back to JSON:', dbErr.message);
         }
 
-        if (search) {
-            const searchPattern = `%${search.toLowerCase()}%`;
-            params.push(searchPattern);
-            query += ` AND (LOWER(name) LIKE $${params.length} OR LOWER(description) LIKE $${params.length} OR LOWER(category) LIKE $${params.length})`;
+        // Fallback to JSON if database is empty or failed
+        if (!useDatabase) {
+            if (fallbackProducts.length > 0) {
+                products = filterProducts(fallbackProducts, category, search).map(toNum);
+                console.log(`Serving ${products.length} products from JSON fallback`);
+            } else {
+                console.warn('No fallback products available');
+            }
         }
 
-        query += ' ORDER BY id ASC';
-
-        const result = await db.query(query, params);
-        res.json(result.rows.map(toNum));
+        res.set('X-Catalog-Source', useDatabase ? 'mongodb' : 'json-fallback');
+        res.set('X-Catalog-Count', String(products.length));
+        res.json(products);
     } catch (err) {
         console.error('GET products error:', err);
-        res.status(500).json({ error: 'Failed to fetch products' });
+        res.status(500).json({ error: 'Failed to fetch products', details: err.message });
     }
 });
 
 // Get single product
 router.get('/:id', async (req, res) => {
     try {
-        const result = await db.query('SELECT * FROM "Products" WHERE id = $1', [req.params.id]);
-        if (result.rows.length === 0) {
+        const productId = parseInt(req.params.id);
+        let product = null;
+
+        // Try database first
+        try {
+            product = await Product.findOne({ id: productId }).lean();
+        } catch (dbErr) {
+            console.warn('Database query failed for single product, trying JSON fallback');
+        }
+
+        // Fallback to JSON if database doesn't have it
+        if (!product && fallbackProducts.length > 0) {
+            product = fallbackProducts.find(p => parseInt(p.id) === productId);
+        }
+
+        if (!product) {
             return res.status(404).json({ error: 'Product not found' });
         }
-        res.json(toNum(result.rows[0]));
+
+        res.json(toNum(product));
     } catch (err) {
         console.error('GET product error:', err);
         res.status(500).json({ error: 'Failed to fetch product' });

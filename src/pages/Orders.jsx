@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useUser } from '@clerk/clerk-react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
+import { API_BASE_URL } from '../services/api';
 import './Orders.css';
 
 const loadScript = (src) => {
@@ -30,7 +31,7 @@ export default function Orders() {
 
   const fetchOrders = async () => {
     try {
-      const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+      const apiUrl = API_BASE_URL;
       const { data } = await axios.get(`${apiUrl}/api/orders/my/${user.id}`);
       setOrders(data);
     } catch (err) {
@@ -60,7 +61,7 @@ export default function Orders() {
         return;
       }
 
-      const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+      const apiUrl = API_BASE_URL;
       
       // 1. Get Razorpay Order ID (either existing or create new)
       let razorpayOrderId = order.razorpayOrderId;

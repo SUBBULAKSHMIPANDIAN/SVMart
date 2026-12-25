@@ -5,6 +5,7 @@ import { useCart } from '../context/CartContext';
 import { generateWhatsAppUrl, formatCartOrderMessage } from '../utils/whatsapp';
 import { userService } from '../services/userService';
 import PhoneNumberModal from '../components/PhoneNumberModal';
+import { API_BASE_URL } from '../services/api';
 import axios from 'axios';
 
 import './Cart.css';
@@ -95,7 +96,7 @@ export default function Cart() {
 
   const completeWhatsAppOrder = async (phone) => {
     try {
-      const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+      const apiUrl = API_BASE_URL;
       const { data } = await axios.post(`${apiUrl}/api/orders`, {
         userId: user.id,
         userEmail: user.primaryEmailAddress?.emailAddress,
@@ -171,7 +172,7 @@ export default function Cart() {
         return;
       }
 
-      const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+      const apiUrl = API_BASE_URL;
       const totalAmount = selectedTotal >= 500 ? selectedTotal : selectedTotal + 50;
 
       // 1. Create Razorpay order (no local DB entry yet)

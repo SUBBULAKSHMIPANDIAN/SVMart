@@ -1,12 +1,13 @@
 const express = require('express');
-const db = require('../db');
+const CartItem = require('../models/CartItem');
 const router = express.Router();
 
 // Returns the user's cart items
 router.get('/:userId', async (req, res) => {
     try {
-        const result = await db.query('SELECT *, "productId" as id FROM "CartItems" WHERE "userId" = $1', [req.params.userId]);
-        res.json({ items: result.rows });
+        const items = await CartItem.find({ userId: req.params.userId }).lean();
+        const formattedItems = items.map(item => ({ ...item, id: item.productId }));
+        res.json({ items: formattedItems });
     } catch (err) {
         console.error('GET cart error:', err);
         res.status(500).json({ error: 'Failed to fetch cart' });
@@ -20,25 +21,28 @@ router.put('/:userId', async (req, res) => {
         const userId = req.params.userId;
 
         // Start a batch by deleting existing
-        await db.query('DELETE FROM "CartItems" WHERE "userId" = $1', [userId]);
+        await CartItem.deleteMany({ userId });
 
         if (items && items.length > 0) {
-            for (const item of items) {
-                const pid = item.id || item.productId;
-                if (!pid) {
-                    console.warn('Skipping cart item without ID:', item.name);
-                    continue;
-                }
-                await db.query(
-                    `INSERT INTO "CartItems" ("userId", "productId", name, price, quantity, image, "createdAt", "updatedAt") 
-                     VALUES ($1, $2, $3, $4, $5, $6, NOW(), NOW())`,
-                    [userId, pid, item.name, item.price, item.quantity, item.image]
-                );
+            const itemsToInsert = items
+                .filter(item => item.id || item.productId)
+                .map(item => ({
+                    userId,
+                    productId: item.id || item.productId,
+                    name: item.name,
+                    price: item.price,
+                    quantity: item.quantity,
+                    image: item.image
+                }));
+            
+            if (itemsToInsert.length > 0) {
+                await CartItem.insertMany(itemsToInsert);
             }
         }
 
-        const result = await db.query('SELECT *, "productId" as id FROM "CartItems" WHERE "userId" = $1', [userId]);
-        res.json({ items: result.rows });
+        const newItems = await CartItem.find({ userId }).lean();
+        const formattedItems = newItems.map(item => ({ ...item, id: item.productId }));
+        res.json({ items: formattedItems });
     } catch (err) {
         console.error('PUT cart error:', err);
         res.status(500).json({ error: 'Failed to sync cart' });
@@ -48,7 +52,7 @@ router.put('/:userId', async (req, res) => {
 // Clears all items in the user's cart
 router.delete('/:userId', async (req, res) => {
     try {
-        await db.query('DELETE FROM "CartItems" WHERE "userId" = $1', [req.params.userId]);
+        await CartItem.deleteMany({ userId: req.params.userId });
         res.json({ message: 'Cart cleared' });
     } catch (err) {
         console.error('DELETE cart error:', err);

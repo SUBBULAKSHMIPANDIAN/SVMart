@@ -1,7 +1,8 @@
 const express = require('express');
 const crypto = require('crypto');
 const Razorpay = require('razorpay');
-const db = require('../db');
+const Order = require('../models/Order');
+const Product = require('../models/Product');
 const { adminAuth } = require('../middleware/adminAuth');
 
 const router = express.Router();
@@ -9,18 +10,20 @@ const router = express.Router();
 // Helper to reduce stock
 async function reduceStock(items) {
     for (const item of items) {
-        // items is a JSON array from the DB or request
-        await db.query(
-            'UPDATE "Products" SET stock = GREATEST(0, stock - $1) WHERE id = $2',
-            [item.quantity || 1, item.id]
-        );
+        const product = await Product.findOne({ id: item.id });
+        if (product) {
+            product.stock = Math.max(0, product.stock - (item.quantity || 1));
+            await product.save();
+        }
     }
 }
 
-const razorpayInstance = new Razorpay({
-    key_id: process.env.RAZORPAY_KEY_ID,
-    key_secret: process.env.RAZORPAY_KEY_SECRET,
-});
+const razorpayInstance = process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET 
+    ? new Razorpay({
+        key_id: process.env.RAZORPAY_KEY_ID,
+        key_secret: process.env.RAZORPAY_KEY_SECRET,
+    })
+    : null;
 
 // Create Order (Direct or WhatsApp)
 router.post('/', async (req, res) => {
@@ -30,31 +33,24 @@ router.post('/', async (req, res) => {
             return res.status(400).json({ error: 'userId, items, and totalAmount are required' });
         }
 
-        const result = await db.query(
-            `INSERT INTO "Orders" ("userId", "userEmail", "userName", "userPhone", items, "totalAmount", "shippingAddress", notes, status, "paymentStatus", "createdAt", "updatedAt") 
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NOW(), NOW())
-             RETURNING *`,
-            [
-                userId, 
-                userEmail, 
-                userName, 
-                userPhone, 
-                JSON.stringify(items), 
-                totalAmount, 
-                shippingAddress || 'To be collected', 
-                notes || (isWhatsApp ? 'WhatsApp Order' : ''), 
-                status || 'pending', 
-                paymentStatus || 'pending'
-            ]
-        );
-
-        const order = result.rows[0];
+        const order = new Order({
+            userId, userEmail, userName, userPhone, items, totalAmount,
+            shippingAddress: shippingAddress || 'To be collected',
+            notes: notes || (isWhatsApp ? 'WhatsApp Order' : ''),
+            status: status || 'pending',
+            paymentStatus: paymentStatus || 'pending'
+        });
+        await order.save();
 
         if (!isWhatsApp) {
             await reduceStock(items);
         }
 
-        res.status(201).json({ message: 'Order created', order });
+        // Add id property correctly mapping to _id for frontend expectations
+        const returnedOrder = order.toJSON();
+        returnedOrder.id = returnedOrder._id.toString();
+
+        res.status(201).json({ message: 'Order created', order: returnedOrder });
     } catch (err) {
         console.error('Create order error:', err);
         res.status(500).json({ error: 'Failed to place order' });
@@ -66,6 +62,10 @@ router.post('/create-payment', async (req, res) => {
     try {
         const { amount, items } = req.body; 
         if (!amount) return res.status(400).json({ error: 'Amount is required' });
+
+        if (!razorpayInstance) {
+            return res.status(503).json({ error: 'Payment service not configured. Please contact support.' });
+        }
 
         const options = {
             amount: Math.round(Number(amount) * 100), 
@@ -94,12 +94,11 @@ router.get('/create-payment', (req, res) => {
 // Public fetch (for payment link)
 router.get('/public/:id', async (req, res) => {
     try {
-        const result = await db.query('SELECT * FROM "Orders" WHERE id = $1', [req.params.id]);
-        const order = result.rows[0];
+        const order = await Order.findById(req.params.id);
         if (!order) return res.status(404).json({ error: 'Order not found' });
         
         res.json({
-            id: order.id,
+            id: order._id,
             totalAmount: order.totalAmount,
             items: order.items,
             userName: order.userName,
@@ -116,21 +115,25 @@ router.get('/public/:id', async (req, res) => {
 router.post('/initiate-link-payment', async (req, res) => {
     try {
         const { orderId } = req.body;
-        const result = await db.query('SELECT * FROM "Orders" WHERE id = $1', [orderId]);
-        const order = result.rows[0];
+        const order = await Order.findById(orderId);
         
         if (!order) return res.status(404).json({ error: 'Order not found' });
         if (order.paymentStatus === 'paid') return res.status(400).json({ error: 'Order already paid' });
+
+        if (!razorpayInstance) {
+            return res.status(503).json({ error: 'Payment service not configured. Please contact support.' });
+        }
 
         const amountInPaise = Math.round(Number(order.totalAmount) * 100);
         const options = {
             amount: amountInPaise,
             currency: 'INR',
-            receipt: `receipt_link_${order.id}`
+            receipt: `receipt_link_${order._id}`
         };
 
         const razorpayOrder = await razorpayInstance.orders.create(options);
-        await db.query('UPDATE "Orders" SET "razorpayOrderId" = $1 WHERE id = $2', [razorpayOrder.id, order.id]);
+        order.razorpayOrderId = razorpayOrder.id;
+        await order.save();
 
         res.json({
             razorpayOrderId: razorpayOrder.id,
@@ -166,46 +169,35 @@ router.post('/verify-payment', async (req, res) => {
         }
 
         // 2. Save or Update Order in Database
-        const { id, userId, userEmail, userName, userPhone, items, totalAmount, shippingAddress } = orderData;
-
         let order;
-        if (id) {
+        if (orderData.id || orderData._id) {
             // Update existing order
-            const result = await db.query(
-                `UPDATE "Orders" 
-                 SET "paymentStatus" = 'paid', status = 'confirmed', 
-                     "razorpayOrderId" = $1, "razorpayPaymentId" = $2, "razorpaySignature" = $3, 
-                     "updatedAt" = NOW()
-                 WHERE id = $4
-                 RETURNING *`,
-                [razorpay_order_id, razorpay_payment_id, razorpay_signature, id]
-            );
-            order = result.rows[0];
+            const orderId = orderData.id || orderData._id;
+            order = await Order.findByIdAndUpdate(orderId, {
+                paymentStatus: 'paid',
+                status: 'confirmed',
+                razorpayOrderId: razorpay_order_id,
+                razorpayPaymentId: razorpay_payment_id,
+                razorpaySignature: razorpay_signature
+            }, { new: true });
         } else {
             // Insert brand new order
-            const result = await db.query(
-                `INSERT INTO "Orders" (
-                    "userId", "userEmail", "userName", "userPhone", items, 
-                    "totalAmount", "shippingAddress", "paymentStatus", status, 
-                    "razorpayOrderId", "razorpayPaymentId", "razorpaySignature", 
-                    "createdAt", "updatedAt"
-                ) 
-                VALUES ($1, $2, $3, $4, $5, $6, $7, 'paid', 'confirmed', $8, $9, $10, NOW(), NOW())
-                RETURNING *`,
-                [
-                    userId, userEmail, userName, userPhone, 
-                    JSON.stringify(items), totalAmount, 
-                    shippingAddress || 'To be collected',
-                    razorpay_order_id, razorpay_payment_id, razorpay_signature
-                ]
-            );
-            order = result.rows[0];
+            order = new Order({
+                ...orderData,
+                shippingAddress: orderData.shippingAddress || 'To be collected',
+                paymentStatus: 'paid',
+                status: 'confirmed',
+                razorpayOrderId: razorpay_order_id,
+                razorpayPaymentId: razorpay_payment_id,
+                razorpaySignature: razorpay_signature
+            });
+            await order.save();
         }
 
         if (!order) return res.status(404).json({ error: 'Order not found' });
 
         // 3. Increment stock reduction
-        await reduceStock(items);
+        await reduceStock(orderData.items);
 
         res.json({ message: 'Payment verified and order processed', order });
     } catch (err) {
@@ -222,8 +214,8 @@ router.get('/verify-payment', (req, res) => {
 // My Orders
 router.get('/my/:userId', async (req, res) => {
     try {
-        const result = await db.query('SELECT * FROM "Orders" WHERE "userId" = $1 ORDER BY "createdAt" DESC', [req.params.userId]);
-        res.json(result.rows);
+        let orders = await Order.find({ userId: req.params.userId }).sort({ createdAt: -1 }).lean();
+        res.json(orders.map(o => ({...o, id: o._id})));
     } catch (err) {
         res.status(500).json({ error: 'Failed to fetch orders' });
     }
@@ -232,8 +224,8 @@ router.get('/my/:userId', async (req, res) => {
 // Admin: View All
 router.get('/', adminAuth, async (req, res) => {
     try {
-        const result = await db.query('SELECT * FROM "Orders" ORDER BY "createdAt" DESC');
-        res.json(result.rows);
+        let orders = await Order.find().sort({ createdAt: -1 }).lean();
+        res.json(orders.map(o => ({...o, id: o._id})));
     } catch (err) {
         res.status(500).json({ error: 'Failed to fetch orders' });
     }
@@ -243,12 +235,13 @@ router.get('/', adminAuth, async (req, res) => {
 router.put('/:id/status', adminAuth, async (req, res) => {
     try {
         const { status } = req.body;
-        const result = await db.query(
-            'UPDATE "Orders" SET status = $1, "updatedAt" = NOW() WHERE id = $2 RETURNING *',
-            [status, req.params.id]
-        );
-        if (result.rows.length === 0) return res.status(404).json({ error: 'Order not found' });
-        res.json({ message: 'Status updated', order: result.rows[0] });
+        const order = await Order.findByIdAndUpdate(req.params.id, { status }, { new: true });
+        if (!order) return res.status(404).json({ error: 'Order not found' });
+        
+        const returnedOrder = order.toJSON();
+        returnedOrder.id = returnedOrder._id;
+
+        res.json({ message: 'Status updated', order: returnedOrder });
     } catch (err) {
         res.status(500).json({ error: 'Failed to update status' });
     }
@@ -257,21 +250,21 @@ router.put('/:id/status', adminAuth, async (req, res) => {
 // Mock Payment for Dummy Flow
 router.post('/:id/pay', async (req, res) => {
     try {
-        const result = await db.query(
-            `UPDATE "Orders" 
-             SET "paymentStatus" = 'paid', status = 'confirmed', "updatedAt" = NOW()
-             WHERE id = $1 RETURNING *`,
-            [req.params.id]
-        );
-        if (result.rows.length === 0) return res.status(404).json({ error: 'Order not found' });
+        const order = await Order.findByIdAndUpdate(req.params.id, {
+            paymentStatus: 'paid',
+            status: 'confirmed'
+        }, { new: true });
+
+        if (!order) return res.status(404).json({ error: 'Order not found' });
         
-        // Also reduce stock if not already done (for WhatsApp orders becoming paid)
-        const order = result.rows[0];
         if (order.items) {
-            await reduceStock(typeof order.items === 'string' ? JSON.parse(order.items) : order.items);
+            await reduceStock(order.items);
         }
 
-        res.json({ message: 'Payment successful', order: result.rows[0] });
+        const returnedOrder = order.toJSON();
+        returnedOrder.id = returnedOrder._id;
+
+        res.json({ message: 'Payment successful', order: returnedOrder });
     } catch (err) {
         res.status(500).json({ error: 'Failed to process payment' });
     }

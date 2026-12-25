@@ -1,60 +1,19 @@
-const { DataTypes } = require('sequelize');
-const { sequelize } = require('../index');
+const mongoose = require('mongoose');
 
-const Order = sequelize.define('Order', {
-    id: {
-        type: DataTypes.INTEGER,
-        primaryKey: true,
-        autoIncrement: true,
-    },
-    userId: {
-        type: DataTypes.STRING,
-        allowNull: false,
-        comment: 'Clerk user ID',
-    },
-    userEmail: {
-        type: DataTypes.STRING,
-    },
-    userName: {
-        type: DataTypes.STRING,
-    },
-    userPhone: {
-        type: DataTypes.STRING,
-    },
-    items: {
-        type: DataTypes.JSON,
-        allowNull: false,
-        comment: 'Snapshot of cart items at time of order',
-    },
-    totalAmount: {
-        type: DataTypes.DECIMAL(10, 2),
-        allowNull: false,
-    },
-    status: {
-        type: DataTypes.ENUM('pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled'),
-        defaultValue: 'pending',
-    },
-    paymentStatus: {
-        type: DataTypes.ENUM('pending', 'paid', 'failed'),
-        defaultValue: 'pending',
-    },
-    razorpayOrderId: {
-        type: DataTypes.STRING,
-    },
-    razorpayPaymentId: {
-        type: DataTypes.STRING,
-    },
-    razorpaySignature: {
-        type: DataTypes.STRING,
-    },
-    shippingAddress: {
-        type: DataTypes.TEXT,
-    },
-    notes: {
-        type: DataTypes.TEXT,
-    },
-}, {
-    timestamps: true,
-});
+const orderSchema = new mongoose.Schema({
+    userId: { type: String, required: true },
+    userEmail: String,
+    userName: String,
+    userPhone: String,
+    items: { type: Array, required: true },
+    totalAmount: { type: Number, required: true },
+    shippingAddress: { type: String, default: 'To be collected' },
+    notes: String,
+    status: { type: String, default: 'pending' },
+    paymentStatus: { type: String, default: 'pending' },
+    razorpayOrderId: String,
+    razorpayPaymentId: String,
+    razorpaySignature: String
+}, { timestamps: true });
 
-module.exports = Order;
+module.exports = mongoose.model('Order', orderSchema);

@@ -3260,16 +3260,17 @@ export const products = [
 ];
 
 export const categories = [
-  { id: 'all', name: 'All Products', icon: '🛒' },
-  { id: 'lighting', name: 'Lighting', icon: '💡', thumbnail: '/Images_SVH/Philips LED Downlight.webp' },
-  { id: 'fans', name: 'Fans & Ventilation', icon: '🌀', thumbnail: '/Images_SVH/Ceiling Fan.webp' },
-  { id: 'switches', name: 'Switches & Controls', icon: '🔘', thumbnail: '/Images_SVH/smart-switch.png' },
-  { id: 'power', name: 'Power Backup', icon: '🔋', thumbnail: '/Images_SVH/Microtek Inverter.webp' },
-  { id: 'safety', name: 'Safety & Protection', icon: '⚡', thumbnail: '/Images_SVH/Safety Helmet.jpg' },
-  { id: 'outdoor', name: 'Outdoor Lighting', icon: '🏡', thumbnail: '/Images_SVH/Outdoor Spot Lights.webp' },
-  { id: 'wiring', name: 'Wiring & Cables', icon: '🔌', thumbnail: '/Images_SVH/electrical-junction-box.webp' },
-  { id: 'pipes', name: 'Pipes & Fittings', icon: '🔩', thumbnail: '/Images_SVH/PVC Ball Valve.jpg' },
-  { id: 'tanks', name: 'Water Tanks', icon: '🛢️', thumbnail: '/Images_SVH/Plastic Water Tank.jpg' },
-  { id: 'pumps', name: 'Pumps & Motors', icon: '💧', thumbnail: '/Images_SVH/Domestic Water Pump.png' },
-  { id: 'bathroom', name: 'Bathroom Fittings', icon: '🚿', thumbnail: '/Images_SVH/Faucet - Aquatic.png' }
+  { id: 'all', name: 'All Categories', icon: '🛒' },
+  { id: 'electronics', name: 'Electronics & Tech', icon: '📱', thumbnail: 'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?w=500&auto=format&fit=crop&q=60' },
+  { id: 'fashion', name: 'Fashion & Apparel', icon: '👕', thumbnail: 'https://images.unsplash.com/photo-1489987707025-afc232f7ea0f?w=500&auto=format&fit=crop&q=60' },
+  { id: 'home-kitchen', name: 'Home & Kitchen', icon: '🏠', thumbnail: 'https://images.unsplash.com/photo-1556911220-e15b29be8c8f?w=500&auto=format&fit=crop&q=60' },
+  { id: 'beauty', name: 'Beauty & Grooming', icon: '💄', thumbnail: 'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?w=500&auto=format&fit=crop&q=60' },
+  { id: 'sports', name: 'Sports & Fitness', icon: '🏋️', thumbnail: 'https://images.unsplash.com/photo-1517838277536-f5f99be501cd?w=500&auto=format&fit=crop&q=60' },
+  { id: 'books', name: 'Books & Office', icon: '📚', thumbnail: 'https://images.unsplash.com/photo-1497633762265-9d179a990aa6?w=500&auto=format&fit=crop&q=60' },
+  { id: 'lighting', name: 'LED & Lighting', icon: '💡', thumbnail: '/Images_SVH/Philips LED Downlight.webp' },
+  { id: 'fans', name: 'Fans & Regulators', icon: '🌀', thumbnail: '/Images_SVH/Ceiling Fan.webp' },
+  { id: 'switches', name: 'Switches & Sockets', icon: '🔌', thumbnail: '/Images_SVH/smart-switch.png' },
+  { id: 'power', name: 'Batteries & Inverters', icon: '🔋', thumbnail: '/Images_SVH/Microtek Inverter.webp' },
+  { id: 'pipes', name: 'Pipes & Hardware', icon: '🔩', thumbnail: '/Images_SVH/PVC Ball Valve.jpg' },
+  { id: 'pumps', name: 'Pumps & Motors', icon: '💧', thumbnail: '/Images_SVH/Domestic Water Pump.png' }
 ];

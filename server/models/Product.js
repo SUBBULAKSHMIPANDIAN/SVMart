@@ -1,45 +1,22 @@
-const { DataTypes } = require('sequelize');
-const { sequelize } = require('../index');
+const mongoose = require('mongoose');
 
-const Product = sequelize.define('Product', {
-    id: {
-        type: DataTypes.INTEGER,
-        primaryKey: true,
-        autoIncrement: true,
-    },
-    name: {
-        type: DataTypes.STRING,
-        allowNull: false,
-    },
-    price: {
-        type: DataTypes.DECIMAL(10, 2),
-        allowNull: false,
-    },
-    originalPrice: {
-        type: DataTypes.DECIMAL(10, 2),
-    },
-    description: {
-        type: DataTypes.TEXT,
-    },
-    image: {
-        type: DataTypes.STRING,
-    },
-    category: {
-        type: DataTypes.STRING,
-    },
-    rating: {
-        type: DataTypes.DECIMAL(3, 2),
-    },
-    reviews: {
-        type: DataTypes.INTEGER,
-        defaultValue: 0,
-    },
-    stock: {
-        type: DataTypes.INTEGER,
-        defaultValue: 0,
-    }
-}, {
-    timestamps: true
-});
+const productSchema = new mongoose.Schema({
+    id: { type: Number, required: true, unique: true },
+    name: { type: String, required: true },
+    brand: { type: String, default: 'SmartCart Essentials' },
+    price: { type: Number, required: true },
+    originalPrice: { type: Number },
+    description: { type: String },
+    image: { type: String },
+    images: [{ type: String }],
+    category: { type: String, required: true },
+    rating: { type: Number, default: 4.2 },
+    reviews: { type: Number, default: 0 },
+    verifiedReviewsCount: { type: Number, default: 0 },
+    stock: { type: Number, default: 50 },
+    specs: { type: Object, default: {} },
+    warranty: { type: String, default: '1 Year Warranty' },
+    isFeatured: { type: Boolean, default: false }
+}, { timestamps: true });
 
-module.exports = Product;
+module.exports = mongoose.model('Product', productSchema);

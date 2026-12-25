@@ -1,34 +1,25 @@
-const { DataTypes } = require('sequelize');
-const { sequelize } = require('../index');
+const mongoose = require('mongoose');
 
-const User = sequelize.define('User', {
+const userSchema = new mongoose.Schema({
     clerkId: {
-        type: DataTypes.STRING,
-        primaryKey: true,
-        allowNull: false,
+        type: String,
+        required: true,
+        unique: true
     },
     email: {
-        type: DataTypes.STRING,
-        allowNull: false,
+        type: String,
+        required: true
     },
-    name: {
-        type: DataTypes.STRING,
-    },
-    phoneNumber: {
-        type: DataTypes.STRING,
-    },
-    address: {
-        type: DataTypes.TEXT,
-    },
-    profileImageUrl: {
-        type: DataTypes.STRING,
-    },
+    name: String,
+    phoneNumber: String,
+    address: String,
+    profileImageUrl: String,
     lastLogin: {
-        type: DataTypes.DATE,
-        defaultValue: DataTypes.NOW,
+        type: Date,
+        default: Date.now
     }
 }, {
     timestamps: true
 });
 
-module.exports = User;
+module.exports = mongoose.model('User', userSchema);

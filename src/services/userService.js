@@ -1,4 +1,6 @@
-const API_URL = `${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/users`;
+import { apiUrl } from './api';
+
+const API_URL = apiUrl('/api/users');
 
 export const userService = {
     syncUser: async (userData) => {
