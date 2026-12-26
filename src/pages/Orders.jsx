@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useUser } from '@clerk/clerk-react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
@@ -21,15 +21,13 @@ export default function Orders() {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [expandedOrderId, setExpandedOrderId] = useState(null);
+  const [returningOrderId, setReturningOrderId] = useState(null);
+  const [returnReason, setReturnReason] = useState('');
+  const [returnBusy, setReturnBusy] = useState(false);
+  const [returnMessage, setReturnMessage] = useState(null);
 
-  useEffect(() => {
-    if (user?.id) {
-      fetchOrders();
-    }
-  }, [user]);
-
-
-  const fetchOrders = async () => {
+  const fetchOrders = useCallback(async () => {
+    if (!user?.id) return;
     try {
       const apiUrl = API_BASE_URL;
       const { data } = await axios.get(`${apiUrl}/api/orders/my/${user.id}`);
@@ -39,14 +37,18 @@ export default function Orders() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [user?.id]);
+
+  useEffect(() => {
+    fetchOrders();
+  }, [fetchOrders]);
 
   const parseItems = (items) => {
     if (!items) return [];
     if (typeof items === 'string') {
       try {
         return JSON.parse(items);
-      } catch (e) {
+      } catch {
         return [];
       }
     }
@@ -111,6 +113,32 @@ export default function Orders() {
     } catch (err) {
       console.error('Payment error:', err);
       alert('Failed to initiate payment.');
+    }
+  };
+
+  const handleReturnRequest = async (event, order) => {
+    event.preventDefault();
+    if (returnReason.trim().length < 5) {
+      setReturnMessage({ orderId: order.id, type: 'error', text: 'Please tell us why you want to return this item.' });
+      return;
+    }
+    setReturnBusy(true);
+    setReturnMessage(null);
+    try {
+      const { data } = await axios.post(`${API_BASE_URL}/api/orders/${order.id}/return`, {
+        userId: user.id,
+        reason: returnReason.trim(),
+      });
+      setOrders((current) => current.map((item) => item.id === order.id
+        ? { ...item, returnRequest: data.returnRequest }
+        : item));
+      setReturningOrderId(null);
+      setReturnReason('');
+      setReturnMessage({ orderId: order.id, type: 'success', text: 'Your return request was sent to the shop.' });
+    } catch (error) {
+      setReturnMessage({ orderId: order.id, type: 'error', text: error.response?.data?.error || 'Could not submit your return request.' });
+    } finally {
+      setReturnBusy(false);
     }
   };
 
@@ -191,6 +219,29 @@ export default function Orders() {
                         </div>
                       </div>
                     )}
+
+                    {order.returnRequest ? (
+                      <div className={`return-status return-${order.returnRequest.status}`}>
+                        <strong>Return: {order.returnRequest.status}</strong>
+                        <span>{order.returnRequest.reason}</span>
+                        {order.returnRequest.adminNote && <small>Shop note: {order.returnRequest.adminNote}</small>}
+                        {order.returnRequest.status === 'rejected' && (order.status || '').toLowerCase() === 'delivered' && (
+                          <button className="return-link-btn" onClick={() => { setReturningOrderId(order.id); setReturnMessage(null); }}>Submit another request</button>
+                        )}
+                      </div>
+                    ) : (order.status || '').toLowerCase() === 'delivered' ? (
+                      <button className="return-link-btn" onClick={() => { setReturningOrderId(returningOrderId === order.id ? null : order.id); setReturnMessage(null); }}>
+                        {returningOrderId === order.id ? 'Cancel return request' : 'Request a return'}
+                      </button>
+                    ) : null}
+                    {returningOrderId === order.id && (
+                      <form className="return-form" onSubmit={(event) => handleReturnRequest(event, order)}>
+                        <label htmlFor={`return-reason-${order.id}`}>Why are you returning this order?</label>
+                        <textarea id={`return-reason-${order.id}`} value={returnReason} onChange={(event) => setReturnReason(event.target.value)} maxLength={500} minLength={5} required placeholder="Tell us what went wrong (5–500 characters)" />
+                        <button type="submit" disabled={returnBusy}>{returnBusy ? 'Sending…' : 'Send return request'}</button>
+                      </form>
+                    )}
+                    {returnMessage?.orderId === order.id && <p className={`return-message ${returnMessage.type}`}>{returnMessage.text}</p>}
                   </div>
                 </div>
 

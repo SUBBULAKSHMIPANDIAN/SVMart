@@ -57,6 +57,24 @@ export default function AdminOrders() {
         }
     };
 
+    const handleReturnDecision = async (orderId, status) => {
+        setUpdatingId(orderId);
+        try {
+            const res = await authFetch(`/api/orders/${orderId}/return`, {
+                method: 'PUT',
+                body: JSON.stringify({ status }),
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || 'Could not update return request.');
+            setOrders((current) => current.map((order) => order.id === orderId ? data.order : order));
+            showToast(`Return request ${status}.`);
+        } catch (err) {
+            showToast(err.message || 'Failed to update return request.', 'error');
+        } finally {
+            setUpdatingId(null);
+        }
+    };
+
     const filtered = filterStatus === 'all'
         ? orders
         : orders.filter(o => o.status === filterStatus);
@@ -190,6 +208,28 @@ export default function AdminOrders() {
                                                 ))}
                                             </div>
                                         </div>
+
+                                        {order.returnRequest && (
+                                            <div className="ao-section ao-return-section">
+                                                <h4 className="ao-section-title">Customer return request</h4>
+                                                <div className={`ao-return-card status-${order.returnRequest.status}`}>
+                                                    <strong>Status: {order.returnRequest.status}</strong>
+                                                    <p>{order.returnRequest.reason}</p>
+                                                    {order.returnRequest.requestedAt && <small>Requested {formatDate(order.returnRequest.requestedAt)}</small>}
+                                                    {order.returnRequest.adminNote && <small>Shop note: {order.returnRequest.adminNote}</small>}
+                                                </div>
+                                                {order.returnRequest.status === 'requested' && (
+                                                    <div className="ao-return-actions">
+                                                        <button className="ao-return-approve" onClick={() => handleReturnDecision(order.id, 'approved')} disabled={updatingId === order.id}>Approve return</button>
+                                                        <button className="ao-return-reject" onClick={() => handleReturnDecision(order.id, 'rejected')} disabled={updatingId === order.id}>Reject</button>
+                                                    </div>
+                                                )}
+                                                {order.returnRequest.status === 'approved' && (
+                                                    <button className="ao-return-approve" onClick={() => handleReturnDecision(order.id, 'received')} disabled={updatingId === order.id}>Mark item received</button>
+                                                )}
+                                                <small className="ao-return-note">Refunds are handled separately from this return request.</small>
+                                            </div>
+                                        )}
                                     </div>
                                 )}
                             </div>

@@ -221,6 +221,34 @@ router.get('/my/:userId', async (req, res) => {
     }
 });
 
+// Customer: request a return after delivery
+router.post('/:id/return', async (req, res) => {
+    try {
+        const { userId, reason } = req.body;
+        const cleanReason = typeof reason === 'string' ? reason.trim() : '';
+        if (!userId || cleanReason.length < 5 || cleanReason.length > 500) {
+            return res.status(400).json({ error: 'Choose a return reason between 5 and 500 characters.' });
+        }
+
+        const order = await Order.findById(req.params.id);
+        if (!order) return res.status(404).json({ error: 'Order not found' });
+        if (order.userId !== userId) return res.status(403).json({ error: 'You can only request a return for your own order.' });
+        if (String(order.status || '').toLowerCase() !== 'delivered') {
+            return res.status(409).json({ error: 'A return can be requested after the order is delivered.' });
+        }
+        if (order.returnRequest && order.returnRequest.status !== 'rejected') {
+            return res.status(409).json({ error: 'A return request already exists for this order.' });
+        }
+
+        order.returnRequest = { status: 'requested', reason: cleanReason, requestedAt: new Date() };
+        await order.save();
+        res.status(201).json({ message: 'Return request submitted', returnRequest: order.returnRequest });
+    } catch (err) {
+        console.error('Return request error:', err);
+        res.status(500).json({ error: 'Failed to submit return request' });
+    }
+});
+
 // Admin: View All
 router.get('/', adminAuth, async (req, res) => {
     try {
@@ -244,6 +272,30 @@ router.put('/:id/status', adminAuth, async (req, res) => {
         res.json({ message: 'Status updated', order: returnedOrder });
     } catch (err) {
         res.status(500).json({ error: 'Failed to update status' });
+    }
+});
+
+// Admin: approve or reject a customer return request
+router.put('/:id/return', adminAuth, async (req, res) => {
+    try {
+        const { status, adminNote = '' } = req.body;
+        if (!['approved', 'rejected', 'received'].includes(status)) {
+            return res.status(400).json({ error: 'Return status must be approved, rejected, or received.' });
+        }
+        const order = await Order.findById(req.params.id);
+        if (!order) return res.status(404).json({ error: 'Order not found' });
+        if (!order.returnRequest) return res.status(404).json({ error: 'No return request exists for this order.' });
+        if (status !== 'received' && order.returnRequest.status !== 'requested') {
+            return res.status(409).json({ error: 'This return request has already been reviewed.' });
+        }
+        order.returnRequest.status = status;
+        order.returnRequest.reviewedAt = new Date();
+        order.returnRequest.adminNote = String(adminNote).trim().slice(0, 500);
+        await order.save();
+        res.json({ message: `Return request ${status}`, order: { ...order.toJSON(), id: order._id.toString() } });
+    } catch (err) {
+        console.error('Return review error:', err);
+        res.status(500).json({ error: 'Failed to update return request' });
     }
 });
 

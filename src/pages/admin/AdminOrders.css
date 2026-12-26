@@ -161,6 +161,18 @@
     border-radius: 7px;
 }
 
+.ao-return-section { padding-top: 14px; border-top: 1px solid rgba(255,255,255,0.08); }
+.ao-return-card { display: grid; gap: 6px; padding: 12px; border: 1px solid rgba(16,185,129,0.22); border-radius: 9px; background: rgba(16,185,129,0.06); color: #d7e8df; font-size: 13px; }
+.ao-return-card strong { color: #6ee7b7; text-transform: capitalize; }
+.ao-return-card p { margin: 0; line-height: 1.5; color: #d1d5db; }
+.ao-return-card small, .ao-return-note { color: #8c98a7; font-size: 11px; }
+.ao-return-card.status-rejected { border-color: rgba(239,68,68,0.25); background: rgba(239,68,68,0.06); }
+.ao-return-card.status-rejected strong { color: #fca5a5; }
+.ao-return-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.ao-return-approve, .ao-return-reject { padding: 8px 12px; border: 1px solid rgba(16,185,129,0.3); border-radius: 7px; background: rgba(16,185,129,0.12); color: #a7f3d0; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.ao-return-reject { border-color: rgba(239,68,68,0.25); background: rgba(239,68,68,0.1); color: #fecaca; }
+.ao-return-approve:disabled, .ao-return-reject:disabled { opacity: 0.6; cursor: wait; }
+
 /* Status buttons */
 .ao-status-section { }
 
