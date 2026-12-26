@@ -2,12 +2,14 @@ import { useMemo, useState } from 'react';
 import Icon from './components/Icon.jsx';
 import { demoReviews, sampleReviewInputs } from './data/demoReviews.js';
 import { analyzeReview } from './lib/analyzeReview.js';
+import { evaluateCsvDataset } from './lib/evaluateDataset.js';
 import './styles.css';
 
 const navigation = [
   { id: 'overview', label: 'Overview', icon: 'grid' },
   { id: 'analyzer', label: 'Review analyzer', icon: 'scan' },
   { id: 'corpus', label: 'Review corpus', icon: 'database' },
+  { id: 'evaluation', label: 'Evaluation lab', icon: 'activity' },
   { id: 'method', label: 'Methodology', icon: 'book' },
 ];
 
@@ -15,6 +17,7 @@ const pageTitles = {
   overview: ['Workspace overview', 'A clear view of review integrity signals.'],
   analyzer: ['Review analyzer', 'Inspect a review through four explainable signals.'],
   corpus: ['Review corpus', 'Explore the small, synthetic examples used in this prototype.'],
+  evaluation: ['Evaluation lab', 'Measure the baseline against a labelled holdout set.'],
   method: ['Methodology', 'See how signals, evidence, and trust levels fit together.'],
 };
 
@@ -172,8 +175,8 @@ function Analyzer({ initialReview, onNavigate }) {
       </form>
     </section>
     <section className="analyzer-results"><div className="analyzer-section-heading result-heading"><div><div className="panel-eyebrow">ANALYSIS OUTPUT</div><h2>Trust assessment</h2><p>Risk is a screening signal, never a verdict.</p></div><span className="step-count">02 <span>/ 02</span></span></div>
-      {analysis ? <><TrustGauge analysis={analysis} /><div className="panel factor-panel"><div className="panel-heading"><div><div className="panel-eyebrow">WEIGHTED SIGNALS</div><h2>Why this score?</h2></div><span className="tiny-label">RISK BY FACTOR</span></div><div className="factor-list">{analysis.factors.map((factor) => <div className="factor-item" key={factor.id}><div className="factor-title-row"><div><strong>{factor.name}</strong><span>{factor.weight}% weight</span></div><b className={factor.risk >= 60 ? 'risk-text' : factor.risk >= 30 ? 'review-text' : 'good-text'}>{factor.risk}<small> risk</small></b></div><div className="factor-meter"><span className={factor.risk >= 60 ? 'fill-risk' : factor.risk >= 30 ? 'fill-review' : 'fill-good'} style={{ width: `${factor.risk}%` }} /></div><p>{factor.note}</p></div>)}</div></div>
-        <div className="panel evidence-panel"><div className="panel-heading"><div><div className="panel-eyebrow">RETRIEVED CONTEXT</div><h2>Evidence behind the explanation</h2></div><span className="rag-chip"><Icon name="spark" size={13} />LOCAL RAG DEMO</span></div>{analysis.evidence?.length ? <div className="evidence-list">{analysis.evidence.map((item) => <article className="evidence-item" key={item.id}><div className="evidence-id">{item.id}</div><div className="evidence-copy"><strong>{item.title}</strong><p>{item.text}</p></div><span className="relevance-score">{item.relevance}%</span></article>)}</div> : <div className="empty-evidence">No evidence snippets matched this review. The factors are still shown above.</div>}<div className="retrieval-note"><Icon name="alert" size={14} />Bundled lexical examples for the prototype; this is not an external or embedding-backed knowledge base.</div></div>
+      {analysis ? <><TrustGauge analysis={analysis} /><div className="panel factor-panel"><div className="panel-heading"><div><div className="panel-eyebrow">WEIGHTED SIGNALS</div><h2>Why this score?</h2></div><span className="tiny-label">WEIGHTED RISK CONTRIBUTION</span></div><div className="factor-list">{analysis.factors.map((factor) => <div className="factor-item" key={factor.id}><div className="factor-title-row"><div><strong>{factor.name}</strong><span>{factor.weight}% weight · {(factor.risk * factor.weight / 100).toFixed(1)} risk points</span></div><b className={factor.risk >= 60 ? 'risk-text' : factor.risk >= 30 ? 'review-text' : 'good-text'}>{factor.risk}<small> risk</small></b></div><div className="factor-meter"><span className={factor.risk >= 60 ? 'fill-risk' : factor.risk >= 30 ? 'fill-review' : 'fill-good'} style={{ width: `${factor.risk}%` }} /></div><p>{factor.note}</p></div>)}</div></div>
+        <div className="panel evidence-panel"><div className="panel-heading"><div><div className="panel-eyebrow">RETRIEVED CONTEXT</div><h2>Evidence behind the explanation</h2></div><span className="rag-chip"><Icon name="spark" size={13} />LOCAL BM25 RAG</span></div>{analysis.evidence?.length ? <div className="evidence-list">{analysis.evidence.map((item) => <article className="evidence-item" key={item.id}><div className="evidence-id">{item.id}</div><div className="evidence-copy"><strong>{item.title}</strong><p>{item.text}</p></div><span className="relevance-score">{item.relevance}%</span></article>)}</div> : <div className="empty-evidence">No evidence snippets matched this review. The factors are still shown above.</div>}<div className="retrieval-note"><Icon name="alert" size={14} />BM25 sparse retrieval ranks six curated local notes. No external LLM or vector database is connected.</div></div>
         <div className="analysis-source">{analysis.method || 'Explainable baseline'} <span>·</span> {source}</div>
       </> : <div className="empty-result"><div className="empty-result-art"><div className="empty-orbit orbit-one" /><div className="empty-orbit orbit-two" /><div className="empty-center"><Icon name="scan" size={29} /></div><span className="orbit-node node-a" /><span className="orbit-node node-b" /><span className="orbit-node node-c" /></div><h3>Your explanation starts here.</h3><p>Run an analysis to see a trust level, the contribution of each factor, and matched evidence from the local research corpus.</p><div className="empty-result-steps"><span><i>01</i>Submit review</span><span><i>02</i>Score signals</span><span><i>03</i>Inspect evidence</span></div></div>}
     </section></div>
@@ -202,10 +205,57 @@ function Methodology() {
   ];
   return <>
     <PageIntro eyebrow="SYSTEM DESIGN · 04" title="Explain every signal. Keep uncertainty visible." copy="The current build is a transparent baseline designed to make the project architecture reviewable before a trained classifier is connected." />
-    <div className="method-banner"><div className="method-banner-logo"><Icon name="spark" size={20} /></div><div><strong>Prototype status: baseline implemented</strong><p>Weighted rules and a local lexical retriever power the demo. A trained model, embedding index, and dataset-based evaluation are still future implementation milestones.</p></div><span className="baseline-status"><i />BASELINE ACTIVE</span></div>
+    <div className="method-banner"><div className="method-banner-logo"><Icon name="spark" size={20} /></div><div><strong>Prototype status: explainable baseline + evaluation lab</strong><p>Weighted rules and BM25 evidence retrieval power analysis. Import labelled CSV data in Evaluation Lab to measure held-out performance; no trained classifier is connected yet.</p></div><span className="baseline-status"><i />BASELINE ACTIVE</span></div>
     <div className="method-layout"><section className="panel method-factors"><div className="panel-heading"><div><div className="panel-eyebrow">SCORING DESIGN</div><h2>Four factors, one risk score</h2><p>Weighted mean of factor risk values from 0 to 100.</p></div><span className="formula-chip">R = Σ (wᵢ × rᵢ)</span></div><div className="method-factor-list">{factors.map((factor) => <article className={`method-factor ${expanded === factor.id ? 'factor-expanded' : ''}`} key={factor.id}><button className="method-factor-toggle" onClick={() => setExpanded(expanded === factor.id ? '' : factor.id)}><span className="method-factor-number">{factor.number}</span><strong>{factor.title}</strong><div className="method-weight-bar"><i style={{ width: factor.weight }} /></div><b>{factor.weight}</b><span className="method-chevron">{expanded === factor.id ? '−' : '+'}</span></button>{expanded === factor.id && <div className="method-factor-detail"><p>{factor.detail}</p><span>INPUTS · {factor.inputs}</span></div>}</article>)}</div><div className="trust-thresholds"><div className="panel-eyebrow">TRUST LEVEL THRESHOLDS</div><div className="threshold-row"><span className="threshold-color threshold-high" /><span>High trust</span><strong>72–100</strong><small>Signals broadly consistent</small></div><div className="threshold-row"><span className="threshold-color threshold-mid" /><span>Review needed</span><strong>45–71</strong><small>Inspect context and evidence</small></div><div className="threshold-row"><span className="threshold-color threshold-low" /><span>Low trust</span><strong>0–44</strong><small>Elevated risk cues present</small></div></div></section>
-      <aside className="method-side"><section className="panel rag-method-card"><div className="rag-method-icon"><Icon name="database" size={19} /></div><div className="panel-eyebrow">RETRIEVAL AUGMENTATION</div><h2>Local evidence snippets</h2><p>The baseline ranks four bundled evidence notes by keyword overlap with review text and context fields. Matched snippets appear beside the score.</p><div className="mini-flow"><span>Review + context</span><Icon name="arrow" size={14} /><span>Lexical retrieval</span><Icon name="arrow" size={14} /><span>Evidence panel</span></div><div className="rag-limitation"><Icon name="alert" size={15} /><span>Not vector search. Upgrade to embeddings and a versioned knowledge base for a true RAG pipeline.</span></div></section><section className="panel roadmap-card"><div className="panel-eyebrow">NEXT RESEARCH MILESTONES</div><h2>From baseline to evaluated system</h2><ol><li><span>01</span><div><strong>Document dataset</strong><p>Source, license, label rules, and class balance.</p></div></li><li><span>02</span><div><strong>Train and compare</strong><p>Establish simple baselines and a multi-factor model.</p></div></li><li><span>03</span><div><strong>Evaluate responsibly</strong><p>Report precision, recall, F1, and error examples.</p></div></li><li><span>04</span><div><strong>Ground generated output</strong><p>Connect retrieval and generation with citations.</p></div></li></ol></section></aside></div>
+      <aside className="method-side"><section className="panel rag-method-card"><div className="rag-method-icon"><Icon name="database" size={19} /></div><div className="panel-eyebrow">RETRIEVAL AUGMENTATION</div><h2>BM25 evidence retrieval</h2><p>Six curated evidence notes are tokenized and ranked using BM25 term frequency, inverse document frequency, and document-length normalization. Top-ranked passages appear beside the score.</p><div className="mini-flow"><span>Review + context</span><Icon name="arrow" size={14} /><span>BM25 ranking</span><Icon name="arrow" size={14} /><span>Evidence panel</span></div><div className="rag-limitation"><Icon name="alert" size={15} /><span>This is transparent sparse retrieval with template synthesis. Embedding search and an external language model are not connected.</span></div></section><section className="panel roadmap-card"><div className="panel-eyebrow">NEXT RESEARCH MILESTONES</div><h2>From baseline to evaluated system</h2><ol><li><span>01</span><div><strong>Document dataset</strong><p>Source, license, label rules, and class balance.</p></div></li><li><span>02</span><div><strong>Train and compare</strong><p>Establish simple baselines and a multi-factor model.</p></div></li><li><span>03</span><div><strong>Evaluate responsibly</strong><p>Use the CSV holdout lab, then report errors and metrics.</p></div></li><li><span>04</span><div><strong>Ground generated output</strong><p>Version the evidence corpus and add cited model output.</p></div></li></ol></section></aside></div>
     <footer className="page-footer"><span>SCORING IS A PRIORITIZATION AID</span><span>HUMAN REVIEW REQUIRED <i /> NO AUTOMATIC FRAUD VERDICT</span></footer>
+  </>;
+}
+
+function EvaluationLab() {
+  const [result, setResult] = useState(null);
+  const [fileName, setFileName] = useState('');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  const handleFile = async (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    setLoading(true);
+    setError('');
+    setResult(null);
+    try {
+      const nextResult = evaluateCsvDataset(await file.text());
+      setResult(nextResult);
+      setFileName(file.name);
+    } catch (fileError) {
+      setError(fileError.message || 'Could not evaluate this CSV file.');
+    } finally {
+      setLoading(false);
+      event.target.value = '';
+    }
+  };
+
+  const percent = (value) => `${(value * 100).toFixed(1)}%`;
+  return <>
+    <PageIntro eyebrow="MODEL VALIDATION · 05" title="Evaluate the detector with labelled data." copy="Import a CSV to measure the current explainable baseline on a deterministic, stratified holdout. The file stays in this browser and is not uploaded.">
+      <label className="button button-primary evaluation-upload-button"><Icon name="database" size={16} />{loading ? 'Evaluating…' : 'Import labelled CSV'}<input type="file" accept=".csv,text/csv" onChange={handleFile} disabled={loading} /></label>
+    </PageIntro>
+    <div className="evaluation-callout"><span className="callout-mark"><Icon name="alert" size={17} /></span><div><strong>No performance numbers are invented.</strong><p>Results appear only after you import real labels. This evaluates the current rules-based baseline; it does not train a machine-learning classifier.</p></div><span className="synthetic-chip">LOCAL EVALUATION</span></div>
+    <section className="panel evaluation-schema"><div><div className="panel-eyebrow">CSV FORMAT</div><h2>Required columns</h2><p><code>reviewText</code> and <code>label</code> are required. Label values: <code>fake</code>/<code>genuine</code> or <code>1</code>/<code>0</code>.</p><p>Optional signal columns: <code>rating</code>, <code>verifiedPurchase</code>, <code>accountAgeDays</code>, <code>reviewsLast24h</code>.</p></div><pre>{'reviewText,label,rating,verifiedPurchase,accountAgeDays,reviewsLast24h\n"Product stopped working after a week",genuine,1,true,240,1\n"Perfect!!! Best ever, must buy!!!",fake,5,false,2,14'}</pre></section>
+    {error && <div className="evaluation-error" role="alert">{error}</div>}
+    {result && <>
+      <div className="evaluation-result-heading"><div><div className="panel-eyebrow">HELD-OUT RESULTS</div><h2>{fileName}</h2></div><span>{result.usableRows} labelled rows <i /> {result.testRows} test rows</span></div>
+      <div className="evaluation-metrics">
+        {[['Accuracy', result.metrics.accuracy, 'Overall correct predictions'], ['Precision', result.metrics.precision, 'Fake flags that were correct'], ['Recall', result.metrics.recall, 'Fake labels detected'], ['F1 score', result.metrics.f1, 'Precision/recall balance']].map(([label, value, detail]) => <article className="panel evaluation-metric" key={label}><span>{label}</span><strong>{percent(value)}</strong><small>{detail}</small></article>)}
+      </div>
+      <div className="evaluation-detail-grid">
+        <section className="panel evaluation-confusion"><div className="panel-heading"><div><div className="panel-eyebrow">ERROR ANALYSIS</div><h2>Confusion matrix</h2></div><span className="formula-chip">Positive class: fake</span></div><table><thead><tr><th>Actual ↓ / Predicted →</th><th>Genuine</th><th>Fake</th></tr></thead><tbody><tr><th>Genuine</th><td>{result.metrics.tn} · True negative</td><td>{result.metrics.fp} · False positive</td></tr><tr><th>Fake</th><td>{result.metrics.fn} · False negative</td><td>{result.metrics.tp} · True positive</td></tr></tbody></table><p>Fake is predicted when the risk score is 56 or higher. False positives can incorrectly flag genuine reviews; false negatives can miss fake reviews.</p></section>
+        <section className="panel evaluation-compare"><div className="panel-eyebrow">REFERENCE BASELINE</div><h2>Compare with majority class</h2><div className="baseline-row"><span>Current detector</span><strong>{percent(result.metrics.accuracy)} accuracy</strong></div><div className="baseline-row"><span>Majority-class baseline</span><strong>{percent(result.baseline.accuracy)} accuracy</strong></div><div className="baseline-class">Class counts: {result.classCounts.genuine} genuine · {result.classCounts.fake} fake</div></section>
+      </div>
+      <section className="panel evaluation-protocol"><div className="panel-eyebrow">REPRODUCIBILITY</div><h2>Evaluation protocol</h2><div className="protocol-pills"><span>{result.split}</span><span>{result.threshold}</span><span>{result.ignoredRows} rows ignored</span></div><p>The baseline is fixed and does not learn from the non-test rows. For a research result, keep this test set untouched while tuning and report dataset source, license, label rules, and class balance.</p></section>
+      {result.testPredictions.some((item) => item.label !== item.prediction) && <section className="panel evaluation-errors-list"><div className="panel-eyebrow">MISCLASSIFIED TEST EXAMPLES</div><h2>Review the model’s errors</h2>{result.testPredictions.filter((item) => item.label !== item.prediction).slice(0, 8).map((item, index) => <article key={`${index}-${item.reviewText.slice(0, 20)}`}><span className={item.label === 'fake' ? 'error-fn' : 'error-fp'}>{item.label === 'fake' ? 'Missed fake' : 'False alarm'}</span><p>{item.reviewText}</p><small>Actual: {item.label} · Predicted: {item.prediction} · Risk: {item.riskScore}</small></article>)}</section>}
+    </>}
   </>;
 }
 
@@ -217,5 +267,5 @@ export default function ReviewIntegrityApp() {
     setInspectReview({ reviewText: review.text, rating: review.rating, verifiedPurchase: review.verifiedPurchase, accountAgeDays: review.accountAgeDays, reviewsLast24h: review.reviewsLast24h });
     navigate('analyzer');
   };
-  return <div className="verity-app"><Sidebar active={active} onNavigate={navigate} /><div className="app-main"><Topbar active={active} onNavigate={navigate} /><main className="main-stage" key={active}>{active === 'overview' ? <Overview onNavigate={navigate} onInspect={inspect} /> : active === 'analyzer' ? <Analyzer key={inspectReview?.reviewText || 'fresh'} initialReview={inspectReview} onNavigate={navigate} /> : active === 'corpus' ? <Corpus onInspect={inspect} onMethod={() => navigate('method')} /> : <Methodology />}</main></div><div className="mobile-bottom-nav">{navigation.map((item) => <button key={item.id} className={active === item.id ? 'mobile-active' : ''} onClick={() => navigate(item.id)}><Icon name={item.icon} size={17} /><span>{item.label}</span></button>)}</div></div>;
+  return <div className="verity-app"><Sidebar active={active} onNavigate={navigate} /><div className="app-main"><Topbar active={active} onNavigate={navigate} /><main className="main-stage" key={active}>{active === 'overview' ? <Overview onNavigate={navigate} onInspect={inspect} /> : active === 'analyzer' ? <Analyzer key={inspectReview?.reviewText || 'fresh'} initialReview={inspectReview} onNavigate={navigate} /> : active === 'corpus' ? <Corpus onInspect={inspect} onMethod={() => navigate('method')} /> : active === 'evaluation' ? <EvaluationLab /> : <Methodology />}</main></div><div className="mobile-bottom-nav">{navigation.map((item) => <button key={item.id} className={active === item.id ? 'mobile-active' : ''} onClick={() => navigate(item.id)}><Icon name={item.icon} size={17} /><span>{item.label}</span></button>)}</div></div>;
 }

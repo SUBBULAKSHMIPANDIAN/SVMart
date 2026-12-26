@@ -9,11 +9,12 @@ Verity is a research prototype for inspecting product reviews through four visib
 - React dashboard with Overview, Review Analyzer, Review Corpus, and Methodology views.
 - Interactive review analysis in the browser and an Express endpoint at `POST /api/detector/analyze`.
 - Four weighted factors (35%, 25%, 20%, 20%) produce a 0–100 risk score. Trust levels are `High trust` (72–100 trust), `Review needed` (45–71), and `Low trust` (0–44).
-- A small lexical retriever selects up to three related notes from a bundled evidence library. Template synthesis uses the top note as context, and the interface shows the retrieved text and retrieval limitation.
+- A BM25 retriever ranks six curated evidence notes using term frequency, inverse document frequency, and document-length normalization. The interface shows the top retrieved passages and their relevance scores.
+- An Evaluation Lab accepts a labelled CSV, creates a deterministic stratified 80/20 holdout, and reports accuracy, precision, recall, F1, a confusion matrix, a majority-class baseline, and misclassified examples. Evaluation runs in the browser; CSV contents are not uploaded.
 - The Express analyzer saves each run, factor breakdown, and retrieved evidence to MongoDB collection `review_analysis_runs`; `GET /api/detector/history` returns recent runs.
 - Six synthetic examples for demonstrating the interface. Their labels and chart are illustrative; they are not an evaluation dataset.
 
-The current analyzer is an **explainable heuristic baseline**, not a trained classifier. Its lexical retrieval is not embedding-based vector search, and its explanation uses templates rather than a language model. Evaluation metrics remain pending until a labeled dataset and held-out test split are connected.
+The current analyzer is an **explainable heuristic baseline**, not a trained classifier. BM25 is sparse lexical retrieval, not embedding-based vector search, and explanations use templates rather than a language model. No metrics are bundled or claimed; the Evaluation Lab computes them only when a labelled dataset is supplied.
 
 ## Run locally
 
@@ -70,5 +71,5 @@ The seed operation updates matching product records and adds new ones. The custo
 1. Select and document a suitable review dataset, its license, label definitions, and known limitations.
 2. Add a reproducible preprocessing and split pipeline; keep the test split separate from tuning.
 3. Compare a simple baseline with the multi-factor model and report precision, recall, F1, confusion matrix, and representative errors.
-4. Replace lexical matching with a versioned retrieval index and cite retrieved passages in generated explanations.
+4. Compare BM25 with a versioned embedding retrieval index and cite retrieved passages in grounded explanations.
 5. Test calibration, subgroup behavior, and false-positive cases; keep human review in the decision loop.

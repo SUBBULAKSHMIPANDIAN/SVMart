@@ -19,6 +19,16 @@ const evidenceLibrary = [
     text: 'A rating that strongly conflicts with the review narrative deserves a second look. Sarcasm, mixed experiences, and product variation can create legitimate mismatches.',
     keys: ['rating', 'stars', 'negative', 'positive', 'failed', 'broken', 'recommend'],
   },
+  {
+    id: 'KB-05', title: 'Near-duplicate review clusters',
+    text: 'Near-duplicate wording across different reviews can indicate templated or coordinated activity. Similarity should be checked across product, time, and reviewer context because common phrases can occur naturally.',
+    keys: ['duplicate', 'similarity', 'same wording', 'template', 'coordinated', 'cluster', 'copy'],
+  },
+  {
+    id: 'KB-06', title: 'Cross-review temporal coordination',
+    text: 'Synchronized bursts across several accounts or products may be more informative than one account posting frequently. Temporal patterns are supporting evidence and need an appropriate comparison window.',
+    keys: ['synchronized', 'accounts', 'products', 'burst', 'temporal', 'window', 'coordination'],
+  },
 ];
 
 const positiveWords = ['great', 'excellent', 'perfect', 'love', 'amazing', 'good', 'works', 'recommend', 'best', 'smooth', 'quality'];
@@ -30,13 +40,30 @@ function countMatches(text, terms) {
 }
 
 function retrieveEvidence(query) {
-  const normalized = query.toLowerCase();
-  return evidenceLibrary
-    .map((item) => ({ ...item, matchCount: countMatches(normalized, item.keys) }))
-    .filter((item) => item.matchCount > 0)
-    .sort((a, b) => b.matchCount - a.matchCount)
+  const tokenize = (text) => text.toLowerCase().match(/[a-z0-9']+/g) || [];
+  const queryTerms = [...new Set(tokenize(query))];
+  const documents = evidenceLibrary.map((item) => ({ ...item, tokens: tokenize(`${item.title} ${item.text} ${item.keys.join(' ')}`) }));
+  const averageLength = documents.reduce((total, item) => total + item.tokens.length, 0) / documents.length;
+  const ranked = documents.map((item) => {
+    const termFrequency = new Map();
+    item.tokens.forEach((term) => termFrequency.set(term, (termFrequency.get(term) || 0) + 1));
+    const score = queryTerms.reduce((total, term) => {
+      const frequency = termFrequency.get(term) || 0;
+      if (!frequency) return total;
+      const documentFrequency = documents.filter((document) => document.tokens.includes(term)).length;
+      const inverseFrequency = Math.log(1 + (documents.length - documentFrequency + 0.5) / (documentFrequency + 0.5));
+      const k1 = 1.2;
+      const b = 0.75;
+      const lengthNorm = frequency + k1 * (1 - b + b * item.tokens.length / averageLength);
+      return total + inverseFrequency * (frequency * (k1 + 1)) / lengthNorm;
+    }, 0);
+    return { ...item, score };
+  });
+  return ranked
+    .filter((item) => item.score > 0)
+    .sort((a, b) => b.score - a.score)
     .slice(0, 3)
-    .map(({ id, title, text, matchCount }) => ({ id, title, text, relevance: Math.min(98, 54 + matchCount * 11) }));
+    .map(({ id, title, text, score }) => ({ id, title, text, score: Number(score.toFixed(3)), relevance: Math.min(99, Math.round((score / (score + 2)) * 100)) }));
 }
 
 export function analyzeReview(input) {
@@ -95,7 +122,7 @@ export function analyzeReview(input) {
     factors,
     evidence,
     summary: `${summaryBase}${retrievalContext}`,
-    method: 'Explainable baseline · lexical retrieval + template synthesis',
+    method: 'Explainable baseline · BM25 retrieval + template synthesis',
     analyzedAt: new Date().toISOString(),
   };
 }
